@@ -46,6 +46,8 @@
   .hist button.on { outline: 2px solid var(--accent); }
   .tags { display: flex; gap: 6px; flex-wrap: wrap; }
   .spark { display: block; margin: 4px 0 0 auto; }
+  .acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .acoes .btn { padding: 6px 10px; font-size: 12px; }
   .spark polyline { fill: none; stroke: #8ff3c8; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
   .spark circle { fill: #8ff3c8; }
   .dias-pill { font-size: 11px; color: var(--ink-3); }
@@ -108,6 +110,38 @@
   const fmtN = n => !n ? '' : n >= 1e6 ? (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : n >= 1e3 ? Math.round(n / 1e3).toLocaleString('pt-BR') + ' mil' : String(n);
   const icone = r => r === 'tiktok' ? '<i class="fa-brands fa-tiktok"></i>' : r === 'ambas' ? '<i class="fa-brands fa-instagram"></i> <i class="fa-brands fa-tiktok"></i>' : '<i class="fa-brands fa-instagram"></i>';
   const nomeRede = r => r === 'tiktok' ? 'TikTok' : r === 'ambas' ? 'Instagram e TikTok' : 'Instagram';
+  const EDITOR = 'https://marcelohbuzeli.github.io/Editor/';
+  const nomeArq = a => [a.nome, a.artista].filter(Boolean).join(' - ').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 70) || 'audio-trend';
+  async function urlAudio(a, baixar) {
+    if (!a.arquivo) throw new Error('Este áudio ainda não tem arquivo guardado.');
+    if (!App.supabase) throw new Error('Entre no Dashplasso (modo local não tem os arquivos).');
+    const { data, error } = await App.supabase.storage.from('referencias').createSignedUrl(a.arquivo, 3600, baixar ? { download: nomeArq(a) + '.m4a' } : undefined);
+    if (error || !data) throw new Error('Não consegui gerar o link do áudio.');
+    return data.signedUrl;
+  }
+  async function baixarAudio(a) {
+    try { const u = await urlAudio(a, true); const el = document.createElement('a'); el.href = u; el.rel = 'noopener'; document.body.appendChild(el); el.click(); el.remove(); }
+    catch (e) { App.toast(e.message, 'err'); }
+  }
+  // abre o Meu Editor com o áudio na trilha; o Editor guarda o pedido até a pessoa entrar (ou comprar e voltar)
+  async function usarNoEditor(a, trend) {
+    const aba = window.open('about:blank', '_blank');   // abre já no clique (senão o navegador bloqueia)
+    try {
+      const pedido = { audio: await urlAudio(a), nome: a.nome || '', artista: a.artista || '', rede: a.rede, link: a.link || '', trend: trend || null };
+      let destino = EDITOR;
+      if (location.origin === new URL(EDITOR).origin) localStorage.setItem('editor-trend-pendente', JSON.stringify(Object.assign({}, pedido, { em: Date.now() })));
+      else destino += '#trend=' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(pedido)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      if (aba) aba.location.href = destino; else location.href = destino;
+    } catch (e) { if (aba) aba.close(); App.toast(e.message, 'err'); }
+  }
+  function acoesAudio(a, extra) {
+    const rede = a.rede === 'tiktok' ? 'TikTok' : 'Instagram';
+    return `<div class="acoes">
+      ${a.arquivo ? `<button class="btn btn-white btn-sm" data-editor="${esc(a.chave)}"${extra ? ` data-extra="${extra}"` : ''}><i class="fa-solid fa-scissors"></i> Usar no Meu Editor</button>
+      <button class="btn btn-ghost btn-sm" data-baixar="${esc(a.chave)}"><i class="fa-solid fa-download"></i> Baixar</button>` : ''}
+      ${/^https:\/\//.test(a.link || '') ? `<a class="btn btn-ghost btn-sm" href="${esc(a.link)}" target="_blank" rel="noopener"><i class="fa-brands fa-${a.rede === 'tiktok' ? 'tiktok' : 'instagram'}"></i> Ver ideias no ${rede}</a>` : ''}
+    </div>`;
+  }
   const link = (u, t) => u && /^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : t;
 
   function sincronizarUrl() {
@@ -202,6 +236,7 @@
         <div class="nome">${link(a.link, esc(a.nome || 'Áudio'))}</div>
         <div class="sub">${esc(a.artista || (a.original ? 'Áudio original' : ''))}${a.vibe ? ' · ' + esc(a.vibe) : ''}${a.diasNaSemana ? ` · <span class="dias-pill">${a.diasNaSemana} de ${atual().semanaDias} dias no top</span>` : ''}</div>
         ${a.como_usar ? `<div class="uso">${esc(a.como_usar)}</div>` : ''}
+        ${acoesAudio(a)}
       </div>
       <div class="num">${a.usos ? `<b>${fmtN(a.usos)}</b><span>${a.rede === 'tiktok' ? 'vídeos' : 'reels'}</span>` : ''}<div class="tiny">${cresc}</div>${spark(a.chave)}</div>
     </div>`;
@@ -263,6 +298,7 @@
             : `<h2>${esc((c.audio || {}).chave || '—')}</h2>`}
           ${(c.audio || {}).motivo ? `<p class="small mt-2" style="margin-bottom:0">${esc(c.audio.motivo)}</p>` : ''}
           ${a && a.como_usar ? `<p class="tiny muted mt-2" style="margin-bottom:0">${esc(a.como_usar)}</p>` : ''}
+          ${a ? acoesAudio(a, 'cliente') : ''}
         </div>
         <div class="card">
           <span class="eyebrow">Melhor trend para ${esc(c.cliente)}</span>
@@ -322,6 +358,21 @@
     if (p.status === 'erro') { box.innerHTML = `<div class="card"><span class="small" style="color:#ff8b99">A busca falhou: ${esc(p.erro || '')}</span></div>`; return; }
     box.innerHTML = quem === 'geral' ? renderGeral(p) : renderCliente(p);
     box.querySelectorAll('[data-rede]').forEach(b => b.onclick = () => { redeAudio = b.dataset.rede; renderConteudo(); });
+    const acharAudio = k => (p.audios || []).find(a => a.chave === k);
+    box.querySelectorAll('[data-baixar]').forEach(b => b.onclick = () => { const a = acharAudio(b.dataset.baixar); if (a) baixarAudio(a); });
+    box.querySelectorAll('[data-editor]').forEach(b => b.onclick = () => {
+      const a = acharAudio(b.dataset.editor); if (!a) return;
+      let trend = null;
+      if (b.dataset.extra === 'cliente') {
+        const c = (p.clientes || []).find(x => norm(x.cliente) === norm(quem)) || {};
+        const t = c.trend || {};
+        trend = { titulo: t.titulo, ideia: t.ideia, roteiro: t.roteiro, texto_tela: t.texto_tela, legenda: t.legenda };
+      } else {
+        const t = (p.trends || []).find(x => x.audio === a.chave);
+        if (t) trend = { titulo: t.titulo, ideia: t.descricao, roteiro: t.como_fazer };
+      }
+      usarNoEditor(a, trend);
+    });
     const cp = $('copiar');
     if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(textoCliente(p)); App.toast('Copiado.', 'ok'); } catch (e) { App.toast('Não deu para copiar.', 'err'); } };
   }
