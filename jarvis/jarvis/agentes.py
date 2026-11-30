@@ -114,6 +114,8 @@ class Agentes:
         self.analises = Analises(self)   # análise do Instagram dos orçamentos do site
         from .pirata import Pirata
         self.pirata = Pirata(self)       # pesquisa de anúncios escalados (aba Pirata)
+        from .trends import Trends
+        self.trends = Trends(self)       # radar diário de áudios e trends (trends.html)
         from .legendas import Legendas
         self.legendas = Legendas(self)   # botão "Escrever legenda" do conteúdo
 
@@ -174,6 +176,10 @@ class Agentes:
                 self.pirata.verificar(db)
             except Exception as e:  # noqa: BLE001
                 self.log(f"[pirata] erro: {e}")
+            try:
+                self.trends.verificar(db)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"[trends] erro: {e}")
             try:
                 self.legendas.verificar(db)
             except Exception as e:  # noqa: BLE001
