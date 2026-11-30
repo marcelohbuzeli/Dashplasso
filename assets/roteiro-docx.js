@@ -204,5 +204,5 @@
     return nome;
   }
 
-  window.RoteiroDocx = { gerar, baixar, montarTakes, itensDoRoteiro };
+  window.RoteiroDocx = { gerar, baixar, montarTakes, itensDoRoteiro, zip, ARQS_FIXOS };
 })();

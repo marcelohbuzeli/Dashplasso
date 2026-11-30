@@ -25,6 +25,25 @@ class ErroDash(Exception):
     pass
 
 
+# Dados pessoais de clientes ficam fora do alcance do Jarvis (e, portanto, da IA):
+# - a coleção "contratos" (CPF/CNPJ, endereço, representante) não é lida nem alterada;
+# - nos clientes, os campos abaixo saem das leituras e são preservados nas gravações.
+COLECOES_PRIVADAS = {"contratos"}
+CAMPOS_PRIVADOS = {"clients": {"documento"}}
+
+
+def _privada(colecao: str):
+    if colecao in COLECOES_PRIVADAS:
+        raise ErroDash(f"Bloqueado: a coleção '{colecao}' tem dados pessoais e fica só no Dashplasso.")
+
+
+def _ocultar(colecao: str, obj):
+    campos = CAMPOS_PRIVADOS.get(colecao)
+    if not campos or not isinstance(obj, dict):
+        return obj
+    return {k: v for k, v in obj.items() if k not in campos}
+
+
 class Dashplasso:
     def __init__(self, cfg: Config):
         ex = cfg.extras
@@ -85,6 +104,7 @@ class Dashplasso:
 
     # ---------- dados ----------
     def lista(self, colecao: str) -> list[dict]:
+        _privada(colecao)
         q = urllib.parse.urlencode({"select": "id,data,updated_at", "collection": f"eq.{colecao}",
                                     "id": "neq.__value"})
         linhas, ini = [], 0
@@ -95,7 +115,7 @@ class Dashplasso:
             if not parte or len(parte) < 1000:
                 break
             ini += 1000
-        return [r["data"] for r in linhas if isinstance(r.get("data"), dict)]
+        return [_ocultar(colecao, r["data"]) for r in linhas if isinstance(r.get("data"), dict)]
 
     def colecoes(self) -> dict[str, int]:
         q = urllib.parse.urlencode({"select": "collection"})
@@ -105,6 +125,8 @@ class Dashplasso:
             parte = self._http("GET", f"/rest/v1/records?{q}", token=self.token(),
                                extra={"Range": f"{ini}-{ini + 999}"}) or []
             for r in parte:
+                if r["collection"] in COLECOES_PRIVADAS:
+                    continue
                 cont[r["collection"]] = cont.get(r["collection"], 0) + 1
             if len(parte) < 1000:
                 break
@@ -116,10 +138,14 @@ class Dashplasso:
         r = self._http("GET", f"/rest/v1/records?{q}", token=self.token())
         return r[0]["data"].get("v", padrao) if r else padrao
 
-    def obter(self, colecao: str, id_: str) -> dict | None:
+    def _obter_bruto(self, colecao: str, id_: str) -> dict | None:
         q = urllib.parse.urlencode({"select": "data", "collection": f"eq.{colecao}", "id": f"eq.{id_}"})
         r = self._http("GET", f"/rest/v1/records?{q}", token=self.token())
         return r[0]["data"] if r else None
+
+    def obter(self, colecao: str, id_: str) -> dict | None:
+        _privada(colecao)
+        return _ocultar(colecao, self._obter_bruto(colecao, id_))
 
     def funcao(self, nome: str, corpo: dict) -> dict:
         """Chama uma Edge Function do Dashplasso como o site faz (token do usuário em x-user-token)."""
@@ -143,6 +169,12 @@ class Dashplasso:
         return eventos
 
     def salvar(self, colecao: str, obj: dict):
+        _privada(colecao)
+        campos = CAMPOS_PRIVADOS.get(colecao)
+        if campos:  # o Jarvis recebeu o objeto sem esses campos: mantém o que está no banco
+            obj = {k: v for k, v in obj.items() if k not in campos}
+            atual = self._obter_bruto(colecao, str(obj["id"])) or {}
+            obj.update({k: atual[k] for k in campos if k in atual})
         self.token()
         linha = {"owner": self.sessao["user_id"], "collection": colecao, "id": str(obj["id"]),
                  "data": obj, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
