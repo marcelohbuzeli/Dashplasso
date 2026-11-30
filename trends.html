@@ -122,7 +122,7 @@
   async function urlAudio(a, baixar) {
     if (!a.arquivo) throw new Error('Este áudio ainda não tem arquivo guardado.');
     if (!App.supabase) throw new Error('Entre no Dashplasso (modo local não tem os arquivos).');
-    const { data, error } = await App.supabase.storage.from('referencias').createSignedUrl(a.arquivo, 3600, baixar ? { download: nomeArq(a) + '.m4a' } : undefined);
+    const { data, error } = await App.supabase.storage.from('trends').createSignedUrl(a.arquivo, 3600, baixar ? { download: nomeArq(a) + (String(a.arquivo).match(/\.\w+$/) || ['.m4a'])[0] } : undefined);
     if (error || !data) throw new Error('Não consegui gerar o link do áudio.');
     return data.signedUrl;
   }
