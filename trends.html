@@ -45,6 +45,17 @@
   .hist { display: flex; gap: 8px; flex-wrap: wrap; }
   .hist button.on { outline: 2px solid var(--accent); }
   .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .spark { display: block; margin: 4px 0 0 auto; }
+  .spark polyline { fill: none; stroke: #8ff3c8; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .spark circle { fill: #8ff3c8; }
+  .dias-pill { font-size: 11px; color: var(--ink-3); }
+  @media (max-width: 560px) {
+    .barra .select { max-width: none; min-width: 0; flex-basis: 100%; }
+    #estado { margin-left: 0 !important; width: 100%; }
+    .audio { grid-template-columns: 26px 1fr auto; gap: 10px; }
+    .audio .pos { font-size: 16px; }
+    .duas, .destaque { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body data-theme="empresa" data-colecoes="trends">
@@ -63,6 +74,10 @@
   <section class="card mb-4">
     <div class="barra">
       <select class="select" id="quem" aria-label="Ver geral ou um cliente"></select>
+      <div class="seg" id="periodo" role="tablist" aria-label="Período">
+        <button data-periodo="hoje" class="on">Hoje</button>
+        <button data-periodo="semana">Semana</button>
+      </div>
       <button class="btn btn-ghost btn-sm" id="atualizar"><i class="fa-solid fa-rotate"></i> Atualizar agora</button>
       <span class="tiny muted" id="estado" style="margin-left:auto"></span>
     </div>
@@ -72,8 +87,8 @@
 </div>
 
 <script src="assets/config.js?v=10"></script>
-<script src="assets/core.js?v=14" data-mode="app"></script>
-<script src="assets/ui.js?v=14"></script>
+<script src="assets/core.js?v=15" data-mode="app"></script>
+<script src="assets/ui.js?v=15"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa' });
   const { esc } = UI;
@@ -83,6 +98,7 @@
   let quem = qp.get('cliente') || 'geral';
   let aberto = qp.get('dia') || '';
   let redeAudio = 'instagram';
+  let periodo = qp.get('periodo') === 'semana' ? 'semana' : 'hoje';
 
   const hoje = () => new Date().toLocaleDateString('sv-SE');   // AAAA-MM-DD no fuso do navegador
   const dias = () => DB.list('trends').slice().sort((a, b) => String(b.dia).localeCompare(String(a.dia)));
@@ -98,6 +114,7 @@
     const q = new URLSearchParams();
     if (quem !== 'geral') q.set('cliente', quem);
     if (aberto) q.set('dia', aberto);
+    if (periodo === 'semana') q.set('periodo', 'semana');
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
   }
 
@@ -109,6 +126,43 @@
     if (quem === 'geral') $('quem').value = 'geral';
   }
   $('quem').onchange = e => { quem = e.target.value; sincronizarUrl(); renderConteudo(); };
+  function marcarPeriodo() { document.querySelectorAll('[data-periodo]').forEach(b => b.classList.toggle('on', b.dataset.periodo === periodo)); }
+  document.querySelectorAll('[data-periodo]').forEach(b => b.onclick = () => { periodo = b.dataset.periodo; marcarPeriodo(); sincronizarUrl(); renderHistorico(); renderConteudo(); });
+  marcarPeriodo();
+
+  // ---------- semana: junta os últimos 7 dias prontos até o dia aberto ----------
+  const prontosAte = dia => dias().filter(d => d.status === 'pronto' && d.dia <= dia);
+  function serie(chave, dia) {
+    return prontosAte(dia).slice(0, 8).reverse().map(d => (d.contagens || {})[chave]).filter(n => n > 0);
+  }
+  function semana(dia) {
+    const l = prontosAte(dia).slice(0, 7);
+    if (!l.length) return null;
+    const base = l[0];
+    const au = {}, tr = {};
+    l.forEach(d => {
+      (d.audios || []).forEach(a => {
+        const o = au[a.chave];
+        if (!o) au[a.chave] = Object.assign({}, a, { diasNaSemana: 1, notaMax: a.nota || 0 });
+        else { o.diasNaSemana++; o.notaMax = Math.max(o.notaMax, a.nota || 0); }
+      });
+      (d.trends || []).forEach(t => {
+        const k = norm(t.titulo); const o = tr[k];
+        if (!o) tr[k] = Object.assign({}, t, { diasNaSemana: 1, notaMax: t.nota || 0 });
+        else { o.diasNaSemana++; o.notaMax = Math.max(o.notaMax, t.nota || 0); }
+      });
+    });
+    const audios = Object.values(au).map(a => {
+      const s = serie(a.chave, dia);
+      const cresc = s.length > 1 ? s[s.length - 1] - s[0] : null;
+      const pct = s.length > 1 && s[0] ? Math.round(cresc * 100 / s[0]) : null;
+      const score = a.notaMax + a.diasNaSemana * 4 + (pct > 0 ? Math.min(30, pct / 5) : 0);
+      return Object.assign(a, { cresc, cresc_pct: pct, novo: false, score });
+    }).sort((x, y) => y.score - x.score);
+    const trends = Object.values(tr).map(t => Object.assign(t, { score: t.notaMax + t.diasNaSemana * 5 })).sort((x, y) => y.score - x.score);
+    return Object.assign({}, base, { audios, trends, semanaDias: l.length, semanaDe: l[l.length - 1].dia });
+  }
+  const atual = () => { const p = dias().find(d => d.dia === aberto); return p && p.status === 'pronto' && periodo === 'semana' ? semana(aberto) : p; };
 
   $('atualizar').onclick = () => {
     const d = hoje();
@@ -131,23 +185,32 @@
   }
 
   // ---------- blocos ----------
+  function spark(chave) {
+    const s = serie(chave, aberto);
+    if (s.length < 2) return '';
+    const w = 64, h = 20, min = Math.min(...s), max = Math.max(...s), r = max - min || 1;
+    const pts = s.map((v, i) => [Math.round(i * w / (s.length - 1)), Math.round(h - 2 - (v - min) * (h - 4) / r)]);
+    const [lx, ly] = pts[pts.length - 1];
+    return `<svg class="spark" width="${w + 3}" height="${h}" viewBox="0 0 ${w + 3} ${h}" aria-label="usos nos últimos ${s.length} dias"><polyline points="${pts.map(p => p.join(',')).join(' ')}"/><circle cx="${lx}" cy="${ly}" r="2"/></svg>`;
+  }
+
   function linhaAudio(a, i) {
     const cresc = a.cresc > 0 ? `<span class="sobe">+${fmtN(a.cresc)}${a.cresc_pct != null ? ` (${a.cresc_pct}%)` : ''}</span>` : a.novo ? '<span class="pill pill-ok">novo no radar</span>' : '';
     return `<div class="audio">
       <div class="pos">${i + 1}</div>
       <div>
         <div class="nome">${link(a.link, esc(a.nome || 'Áudio'))}</div>
-        <div class="sub">${esc(a.artista || (a.original ? 'Áudio original' : ''))}${a.vibe ? ' · ' + esc(a.vibe) : ''}</div>
+        <div class="sub">${esc(a.artista || (a.original ? 'Áudio original' : ''))}${a.vibe ? ' · ' + esc(a.vibe) : ''}${a.diasNaSemana ? ` · <span class="dias-pill">${a.diasNaSemana} de ${atual().semanaDias} dias no top</span>` : ''}</div>
         ${a.como_usar ? `<div class="uso">${esc(a.como_usar)}</div>` : ''}
       </div>
-      <div class="num">${a.usos ? `<b>${fmtN(a.usos)}</b><span>${a.rede === 'tiktok' ? 'vídeos' : 'reels'}</span>` : ''}<div class="tiny">${cresc}</div></div>
+      <div class="num">${a.usos ? `<b>${fmtN(a.usos)}</b><span>${a.rede === 'tiktok' ? 'vídeos' : 'reels'}</span>` : ''}<div class="tiny">${cresc}</div>${spark(a.chave)}</div>
     </div>`;
   }
 
   function blocoTrend(t, i) {
-    const audio = t.audio ? (DB.get('trends', 'tr_' + aberto)?.audios || []).find(a => a.chave === t.audio) : null;
+    const audio = t.audio ? (atual()?.audios || []).find(a => a.chave === t.audio) : null;
     return `<div class="trend">
-      <div class="row-between" style="gap:8px;align-items:flex-start"><h3>${i != null ? i + 1 + '. ' : ''}${esc(t.titulo)}</h3><span class="rede tiny muted">${icone(t.rede)} ${nomeRede(t.rede)}</span></div>
+      <div class="row-between" style="gap:8px;align-items:flex-start"><h3>${i != null ? i + 1 + '. ' : ''}${esc(t.titulo)}${t.diasNaSemana > 1 ? ` <span class="pill pill-ok">${t.diasNaSemana} dias</span>` : ''}</h3><span class="rede tiny muted">${icone(t.rede)} ${nomeRede(t.rede)}</span></div>
       ${t.descricao ? `<div class="small">${esc(t.descricao)}</div>` : ''}
       ${(t.como_fazer || []).length ? `<ol>${t.como_fazer.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
       ${t.por_que ? `<div class="small muted mt-2">${esc(t.por_que)}</div>` : ''}
@@ -159,10 +222,10 @@
     </div>`;
   }
 
-  function audiosCard(p) {
-    const lista = (p.audios || []).filter(a => a.rede === redeAudio);
+  function audiosCard(p, filtro, titulo) {
+    const lista = (p.audios || []).filter(a => a.rede === redeAudio && (!filtro || filtro(a)));
     return `<div class="card mb-4">
-      <div class="card-head row-between" style="flex-wrap:wrap;gap:8px"><span class="eyebrow">Áudios em alta</span>
+      <div class="card-head row-between" style="flex-wrap:wrap;gap:8px"><span class="eyebrow">${titulo || (p.semanaDias ? `Áudios da semana (${p.semanaDias} ${p.semanaDias === 1 ? 'dia' : 'dias'})` : 'Áudios em alta hoje')}</span>
         <div class="seg" id="seg-rede">
           <button class="${redeAudio === 'instagram' ? 'on' : ''}" data-rede="instagram"><i class="fa-brands fa-instagram"></i> Instagram</button>
           <button class="${redeAudio === 'tiktok' ? 'on' : ''}" data-rede="tiktok"><i class="fa-brands fa-tiktok"></i> TikTok</button>
@@ -175,9 +238,9 @@
   // ---------- geral ----------
   function renderGeral(p) {
     return `
-      ${p.resumo ? `<div class="card mb-4"><div class="card-head row-between"><span class="eyebrow">Resumo do dia</span><span class="tiny muted">${fmtData(p.em)}</span></div><p style="margin:0">${esc(p.resumo)}</p></div>` : ''}
+      ${p.resumo ? `<div class="card mb-4"><div class="card-head row-between"><span class="eyebrow">Resumo ${p.semanaDias ? 'de hoje' : 'do dia'}</span><span class="tiny muted">${fmtData(p.em)}</span></div><p style="margin:0">${esc(p.resumo)}</p></div>` : ''}
       ${audiosCard(p)}
-      ${(p.trends || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Trends da semana</span></div>${p.trends.map(blocoTrend).join('')}</div>` : ''}
+      ${(p.trends || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">${p.semanaDias ? 'Trends que mais apareceram na semana' : 'Trends de hoje'}</span></div>${p.trends.map(blocoTrend).join('')}</div>` : ''}
       ${(p.hashtags || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Hashtags subindo no TikTok (Brasil, 7 dias)</span></div>
         <div class="tags">${p.hashtags.map(h => `<span class="pill">${esc(h.tag)}${h.views ? ' · ' + esc(h.views) + ' views' : ''}</span>`).join('')}</div></div>` : ''}
       ${rodape(p)}`;
@@ -216,8 +279,20 @@
       ${(c.outras || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Outras trends que cabem no nicho</span></div>
         ${c.outras.map(o => `<div class="trend"><b class="small">${esc(o.titulo)}</b>${o.ideia ? `<div class="small muted mt-1">${esc(o.ideia)}</div>` : ''}</div>`).join('')}</div>` : ''}
       ${tBase ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">A trend original</span></div>${blocoTrend(tBase, null)}</div>` : ''}
-      ${audiosCard(p)}
+      ${audiosCard(p, combina(c), 'Áudios que combinam com ' + esc(c.cliente))}
       ${rodape(p)}`;
+  }
+
+  // áudio combina com o cliente se algum nicho do áudio aparece no nicho do cliente (ou vice-versa)
+  function combina(c) {
+    const alvo = norm(c.nicho || '');
+    const palavras = alvo.split(/[^a-z0-9]+/).filter(w => w.length > 3);
+    return a => {
+      if (a.chave === (c.audio || {}).chave) return true;
+      const ns = (a.nichos || []).map(norm);
+      if (!ns.length) return false;
+      return ns.some(n => n === 'todos' || n === 'geral' || (alvo && (alvo.includes(n) || n.includes(alvo))) || palavras.some(w => n.includes(w)));
+    };
   }
 
   function textoCliente(p) {
@@ -237,7 +312,7 @@
 
   function renderConteudo() {
     const l = dias();
-    const p = l.find(d => d.dia === aberto);
+    const p = atual();
     const box = $('conteudo');
     const hojeItem = l.find(d => d.dia === hoje());
     $('estado').innerHTML = hojeItem ? (hojeItem.status === 'pronto' ? `Atualizado ${fmtData(hojeItem.em)}` : rotulo(hojeItem.status)) : 'A busca de hoje começa às 7h (com o Jarvis ligado)';
