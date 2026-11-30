@@ -396,6 +396,11 @@
           if (/type=(invite|recovery|magiclink|signup)|error_description=/.test(location.hash)) { location.replace('login.html' + location.hash); return; }
           const { data: { session } } = await sb.auth.getSession();
           if (!session) { location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return; }
+          // conta com app autenticador ativado: sem a 2ª etapa o banco não entrega nada (RLS)
+          const aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({ data: null }));
+          if (aal.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') {
+            location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return;
+          }
           user = session.user;
           await loadAll();
           await offerMigration();

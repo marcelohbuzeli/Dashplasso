@@ -13,6 +13,7 @@
 // Não precisa de segredo: as chaves VAPID ficam no banco.
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
 import webpush from "npm:web-push@3.6.7";
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -66,6 +67,7 @@ Deno.serve(async (req) => {
       const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       const { data } = jwt ? await db.auth.getUser(jwt) : { data: { user: null } };
       if (!data?.user) return json({ erro: "Faça login no Dashplasso." }, 401);
+    if (faltaSegundaEtapa(data.user, jwt)) return json({ erro: ERRO_2_ETAPAS }, 401);
       return json({ ok: true, ...(await enviar(data.user.id, { title: "Dashplasso", body: "Notificações ativadas neste aparelho ✅", url: SITE + "aprovacao.html", tag: "teste" })) });
     }
 

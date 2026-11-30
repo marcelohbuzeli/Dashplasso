@@ -83,7 +83,7 @@ class Config:
         return cfg
 
     # ---------- segredos no Porta-chaves (Keychain) do macOS ----------
-    SEGREDOS = ("elevenlabs_chave", "dash_senha")
+    SEGREDOS = ("elevenlabs_chave", "dash_senha", "dash_totp")
     SERVICO = "Jarvis Plasso"
 
     def _segredos(self, arq: Path):

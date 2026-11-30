@@ -371,6 +371,7 @@
         ${window.App && App.configured ? `<button class="item item-btn" id="m-relogio"><div class="icon accent"><i class="fa-solid fa-clock"></i></div><div class="grow"><div class="title">Apple Watch e iPhone</div><div class="sub">Token dos Atalhos (Modo Trabalho e Apple Pay)</div></div></button>` : ''}
         <button class="item item-btn" id="m-backup"><div class="icon"><i class="fa-solid fa-download"></i></div><div class="grow"><div class="title">Baixar backup</div><div class="sub">Arquivo com todos os seus dados</div></div></button>
         ${window.App && App.configured ? `<button class="item item-btn" id="m-senha"><div class="icon accent"><i class="fa-solid fa-key"></i></div><div class="grow"><div class="title">Criar / trocar senha</div><div class="sub">Defina a senha de acesso desta conta</div></div></button>` : ''}
+        ${window.App && App.configured ? `<button class="item item-btn" id="m-2fa"><div class="icon accent"><i class="fa-solid fa-shield-halved"></i></div><div class="grow"><div class="title">Verificação em 2 etapas</div><div class="sub">Código do app autenticador além da senha</div></div></button>` : ''}
         ${window.App && App.configured ? `<button class="item item-btn" id="m-sair"><div class="icon"><i class="fa-solid fa-right-from-bracket"></i></div><div class="grow"><div class="title">Sair</div><div class="sub">${esc((App.user && App.user.email) || '')}</div></div></button>` : ''}
       </div>`
     });
@@ -378,6 +379,55 @@
     const sair = s.$('#m-sair'); if (sair) sair.onclick = () => App.logout();
     const senha = s.$('#m-senha'); if (senha) senha.onclick = () => { s.close(); setTimeout(trocarSenha, 220); };
     const rel = s.$('#m-relogio'); if (rel) rel.onclick = () => { s.close(); setTimeout(tokenAtalho, 220); };
+    const dois = s.$('#m-2fa'); if (dois) dois.onclick = () => { s.close(); setTimeout(doisFatores, 220); };
+  }
+
+  // verificação em 2 etapas (TOTP): depois de ativada, o banco só entrega dados com o código
+  async function doisFatores() {
+    const mfa = App.supabase.auth.mfa;
+    const { data: lista, error: errLista } = await mfa.listFactors();
+    if (errLista) { App.toast('Não foi possível ler a verificação em 2 etapas: ' + errLista.message, 'err'); return; }
+    const ativo = (lista.totp || [])[0];
+    if (ativo) {
+      const s = sheet({
+        title: 'Verificação em 2 etapas',
+        html: `<div class="card card-tight"><div class="small"><i class="fa-solid fa-circle-check accent-text"></i> <b>Ativada.</b> Para entrar, além da senha, o sistema pede o código do app autenticador. Quem descobrir só a senha não vê nenhum dado.</div></div>
+          <p class="tiny muted mt-3">Desativar deixa a conta protegida só pela senha.</p>`,
+        foot: `<button class="btn btn-ghost" id="mf-off">Desativar</button><button class="btn btn-white" data-close>Fechar</button>`
+      });
+      s.$('#mf-off').onclick = async () => {
+        if (!confirm('Desativar a verificação em 2 etapas? A conta fica protegida só pela senha.')) return;
+        const { error } = await mfa.unenroll({ factorId: ativo.id });
+        if (error) { App.toast('Não foi possível desativar: ' + error.message, 'err'); return; }
+        s.close(); App.toast('Verificação em 2 etapas desativada.', 'warn');
+      };
+      return;
+    }
+    // apaga tentativas antigas que não foram confirmadas
+    for (const f of (lista.all || []).filter(f => f.status !== 'verified')) await mfa.unenroll({ factorId: f.id });
+    const { data: novo, error } = await mfa.enroll({ factorType: 'totp', friendlyName: 'Dashplasso ' + new Date().toISOString().slice(0, 10), issuer: 'Plassô' });
+    if (error) { App.toast('Não foi possível começar: ' + error.message, 'err'); return; }
+    const segredo = novo.totp.secret;
+    let confirmado = false;
+    const s = sheet({
+      title: 'Ativar verificação em 2 etapas',
+      onClose: () => { if (!confirmado) mfa.unenroll({ factorId: novo.id }).catch(() => {}); },
+      html: `<p class="small soft">1. No celular, abra um app autenticador (Google Authenticator, 1Password, Authy…) e escaneie o código:</p>
+        <div class="center mt-3"><img src="${esc(novo.totp.qr_code)}" alt="QR code do autenticador" style="width:200px;height:200px;background:#fff;border-radius:12px;padding:8px"></div>
+        <label class="field mt-3"><span>Ou digite esta chave no app</span><input class="input" readonly value="${esc(segredo)}" onclick="this.select()" style="font-family:monospace"></label>
+        <p class="small soft mt-3">2. Digite o código de 6 dígitos que apareceu no app:</p>
+        <label class="field"><input class="input" id="mf-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:.3em;font-size:22px"></label>
+        <div class="card card-tight mt-3"><div class="tiny soft"><i class="fa-solid fa-robot"></i> <b>Jarvis:</b> antes de fechar, copie a chave acima e coloque em <code>dash_totp</code> no config.json do Jarvis (ela vai sozinha para o Porta-chaves do Mac). Sem isso o Jarvis para de acessar o Dashplasso.</div></div>`,
+      foot: `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-white" id="mf-ok"><i class="fa-solid fa-shield-halved"></i> Ativar</button>`
+    });
+    s.$('#mf-ok').onclick = async () => {
+      const code = s.$('#mf-cod').value.replace(/\D/g, '');
+      if (code.length !== 6) { App.toast('Digite os 6 dígitos do app.', 'warn'); return; }
+      const { error: e2 } = await mfa.challengeAndVerify({ factorId: novo.id, code });
+      if (e2) { App.toast('Código incorreto ou vencido. Use o que está aparecendo agora no app.', 'err'); return; }
+      confirmado = true; s.close();
+      App.toast('Verificação em 2 etapas ativada! 🔒', 'ok');
+    };
   }
 
   // token dos Atalhos da Apple: o banco guarda só o hash; o token aparece uma única vez

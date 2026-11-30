@@ -10,6 +10,7 @@
 // (o cron não manda login; a função só lê a Meta e grava números, nunca devolve dados sem login).
 // Segredo: META_IG_TOKEN (o mesmo da publicação).
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -131,6 +132,7 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data } = jwt ? await db.auth.getUser(jwt) : { data: { user: null } };
     if (!data?.user) return json({ erro: "Faça login no Dashplasso." }, 401);
+    if (faltaSegundaEtapa(data.user, jwt)) return json({ erro: ERRO_2_ETAPAS }, 401);
     const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
     const dias = Math.max(1, Math.min(30, Number(body.dias) || 2));
     return json({ ok: true, log: await rodar(data.user.id, body.cliente ? norm(body.cliente) : undefined, dias) });

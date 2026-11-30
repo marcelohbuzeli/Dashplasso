@@ -4,11 +4,19 @@ O Dashplasso guarda tudo numa tabela `records` (owner, collection, id, data json
 protegida por RLS: só o dono logado lê e escreve os próprios dados. O Jarvis faz login
 com o e-mail e a senha do Dashplasso (do config.json) e guarda a sessão em
 logs/.dash_sessao (só o seu usuário do Mac consegue ler).
+
+Verificação em 2 etapas: se a conta tem app autenticador ativado, o banco só entrega dados
+a sessões que passaram pela 2ª etapa (aal2). O Jarvis gera o código de 6 dígitos sozinho
+com a chave do autenticador (`dash_totp`, guardada no Porta-chaves do Mac, como a senha).
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
+import struct
 import time
 import urllib.error
 import urllib.parse
@@ -32,6 +40,24 @@ COLECOES_PRIVADAS = {"contratos"}
 CAMPOS_PRIVADOS = {"clients": {"documento"}}
 
 
+def codigo_totp(chave: str, agora: float | None = None) -> str:
+    """Código de 6 dígitos do app autenticador (RFC 6238: SHA-1, 30 s)."""
+    b32 = chave.replace(" ", "").upper()
+    k = base64.b32decode(b32 + "=" * (-len(b32) % 8))
+    passo = int((time.time() if agora is None else agora) // 30)
+    h = hmac.new(k, struct.pack(">Q", passo), hashlib.sha1).digest()
+    o = h[-1] & 0x0F
+    return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def _aal(jwt: str) -> str:
+    try:
+        b = jwt.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4))).get("aal", "")
+    except (IndexError, ValueError):
+        return ""
+
+
 def _privada(colecao: str):
     if colecao in COLECOES_PRIVADAS:
         raise ErroDash(f"Bloqueado: a coleção '{colecao}' tem dados pessoais e fica só no Dashplasso.")
@@ -51,6 +77,7 @@ class Dashplasso:
         self.chave = ex.get("dash_chave_publica", CHAVE_PUBLICA_PADRAO)
         self.email = ex.get("dash_email", "")
         self.senha = ex.get("dash_senha", "")
+        self.totp = ex.get("dash_totp", "")
         self.arq_sessao = Path(cfg.logs) / ".dash_sessao"
         self.sessao: dict = {}
         if self.arq_sessao.exists():
@@ -92,7 +119,7 @@ class Dashplasso:
                 s = self._http("POST", "/auth/v1/token?grant_type=refresh_token",
                                {"refresh_token": self.sessao["refresh_token"]})
                 self._salvar_sessao(s)
-                return self.sessao["access_token"]
+                return self._segunda_etapa(s)
             except ErroDash:
                 pass
         if not (self.email and self.senha):
@@ -100,6 +127,26 @@ class Dashplasso:
         s = self._http("POST", "/auth/v1/token?grant_type=password",
                        {"email": self.email, "password": self.senha})
         self._salvar_sessao(s)
+        return self._segunda_etapa(s)
+
+    def _segunda_etapa(self, s: dict) -> str:
+        """Sobe a sessão para aal2 quando a conta tem app autenticador ativado.
+        Sem isso o banco responde vazio (RLS), então é melhor parar com um erro claro."""
+        tok = self.sessao["access_token"]
+        if _aal(tok) == "aal2":
+            return tok
+        fatores = [f for f in (s.get("user") or {}).get("factors") or []
+                   if f.get("status") == "verified" and f.get("factor_type") == "totp"]
+        if not fatores:
+            return tok  # conta sem 2ª etapa: segue como antes
+        if not self.totp:
+            raise ErroDash("O Dashplasso pede verificação em 2 etapas: coloque a chave do autenticador "
+                           "em dash_totp no config.json do Jarvis (ela vai para o Porta-chaves).")
+        fid = fatores[0]["id"]
+        ch = self._http("POST", f"/auth/v1/factors/{fid}/challenge", {}, token=tok)
+        s2 = self._http("POST", f"/auth/v1/factors/{fid}/verify",
+                        {"challenge_id": ch["id"], "code": codigo_totp(self.totp)}, token=tok)
+        self._salvar_sessao(s2)
         return self.sessao["access_token"]
 
     # ---------- dados ----------

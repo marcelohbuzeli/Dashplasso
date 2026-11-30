@@ -8,6 +8,7 @@
 // Secret:  usa a mesma ANTHROPIC_API_KEY do gerar-conteudos
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -74,6 +75,7 @@ Deno.serve(async (req) => {
   });
   const { data: { user }, error: authError } = await supabase.auth.getUser(tok);
   if (authError || !user) return json({ error: "Não autorizado" }, 401);
+  if (faltaSegundaEtapa(user, tok)) return json({ error: ERRO_2_ETAPAS }, 401);
 
   let body: {
     cliente?: string; formato?: string; titulo?: string; objetivo?: string; roteiro?: string; observacoes?: string;

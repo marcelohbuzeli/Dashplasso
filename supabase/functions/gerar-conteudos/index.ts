@@ -7,6 +7,7 @@
 // Secret:  supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -67,6 +68,7 @@ Deno.serve(async (req) => {
   });
   const { data: { user }, error: authError } = await supabase.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (authError || !user) return json({ error: "Não autorizado" }, 401);
+  if (faltaSegundaEtapa(user, auth)) return json({ error: ERRO_2_ETAPAS }, 401);
 
   let body: { clienteId?: string; quantidade?: number; formatos?: Record<string, number>; mes?: string; observacoes?: string; jaCriados?: string[] };
   try { body = await req.json(); } catch { return json({ error: "JSON inválido" }, 400); }

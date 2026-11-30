@@ -1,3 +1,4 @@
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 // Supabase Edge Function: drive-midia
 // Recebe um link do Google Drive (pasta ou arquivo) e devolve a lista de fotos e vídeos,
 // na mesma ordem em que aparecem no Drive. A pasta/arquivo precisa estar compartilhado como
@@ -86,7 +87,8 @@ async function usuarioLogado(req: Request): Promise<boolean> {
   const auth = "Bearer " + tok;
   try {
     const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, { headers: { Authorization: auth, apikey } });
-    return r.ok;
+    if (!r.ok) return false;
+    return !faltaSegundaEtapa(await r.json(), tok);
   } catch { return false; }
 }
 

@@ -86,7 +86,7 @@ nada roda; pedidos feitos nas últimas 24 h começam quando ele ligar. As antiga
 
 ## Dashplasso
 
-O Jarvis entra no Dashplasso com o seu login (`dash_email` e `dash_senha` no `config.json`).
+O Jarvis entra no Dashplasso com o seu login (`dash_email` e `dash_senha` no `config.json`). Se a verificação em 2 etapas estiver ativada, coloque também a chave do autenticador em `dash_totp` (veja `docs/SEGURANCA-2-ETAPAS.md`).
 Exemplos do que pedir:
 
 - "Como estamos?" / "O que tem pra hoje?": atrasados, próximos 7 dias, com o cliente, reprovados, financeiro do mês.

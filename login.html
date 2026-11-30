@@ -49,6 +49,14 @@
       <button type="button" class="btn btn-ghost btn-sm" id="cod-voltar">Voltar</button>
     </form>
 
+    <form id="f-2fa" class="hidden stack">
+      <h2 class="h2">Verificação em 2 etapas</h2>
+      <p class="small soft">Abra o app autenticador (Google Authenticator, 1Password, Authy…) e digite o código de 6 dígitos do Dashplasso.</p>
+      <label class="field"><span>Código</span><input class="input" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:.3em;font-size:22px"></label>
+      <button class="btn btn-white btn-lg btn-block" id="btn-2fa">Confirmar</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="otp-sair">Entrar com outra conta</button>
+    </form>
+
     <form id="f-senha" class="hidden stack">
       <h2 class="h2">Crie sua senha de acesso</h2>
       <p class="small muted" id="senha-email"></p>
@@ -79,6 +87,7 @@
     const traduz = err => {
       const c = (err && (err.code || err.error_code)) || '';
       const m = (err && err.message) || '';
+      if (c === 'over_request_rate_limit' || /request rate limit/i.test(m)) return 'Muitas tentativas de entrar. Por segurança, espere alguns minutos e tente de novo.';
       if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Limite de e-mails atingido (o plano grátis envia só 2 por hora). Entre com seu e-mail e senha, ou tente de novo daqui a 1 hora.';
       if (c === 'invalid_credentials' || /Invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
       if (/after \d+ seconds/i.test(m)) return 'Aguarde 1 minuto antes de pedir outro e-mail.';
@@ -97,6 +106,38 @@
         $('senha-email').textContent = email ? 'Conta: ' + email : '';
         setTimeout(() => $('nova').focus(), 50);
       };
+
+      // 2ª etapa: conta com app autenticador ativado precisa do código depois da senha
+      let fatorId = null;
+      const precisa2fa = async () => {
+        const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!data || data.nextLevel !== 'aal2' || data.currentLevel === 'aal2') return false;
+        const { data: f } = await sb.auth.mfa.listFactors();
+        fatorId = f && f.totp && f.totp[0] && f.totp[0].id;
+        return !!fatorId;
+      };
+      const pedir2fa = () => {
+        ['f-login', 'f-codigo', 'f-senha'].forEach(id => $(id).classList.add('hidden'));
+        $('f-2fa').classList.remove('hidden'); $('msg').className = 'hidden';
+        setTimeout(() => $('otp').focus(), 50);
+      };
+      const entrar = async () => { if (await precisa2fa()) pedir2fa(); else location.replace(safeNext); };
+      $('otp').addEventListener('input', () => { if ($('otp').value.replace(/\D/g, '').length === 6) $('f-2fa').requestSubmit(); });
+      $('f-2fa').addEventListener('submit', async e => {
+        e.preventDefault();
+        const code = $('otp').value.replace(/\D/g, '');
+        if (code.length !== 6) { show('Digite os 6 dígitos do app autenticador.', false); return; }
+        $('btn-2fa').disabled = true; $('btn-2fa').textContent = 'Conferindo…';
+        const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fatorId, code });
+        $('btn-2fa').disabled = false; $('btn-2fa').textContent = 'Confirmar';
+        if (error) {
+          $('otp').value = ''; $('otp').focus();
+          show(/rate|too many/i.test(error.message) ? 'Muitas tentativas. Espere alguns minutos e tente de novo.' : 'Código incorreto ou vencido. Use o código que está aparecendo agora no app.', false);
+          return;
+        }
+        location.replace(safeNext);
+      });
+      $('otp-sair').onclick = async () => { await sb.auth.signOut(); location.replace('login.html'); };
 
       sb.auth.onAuthStateChange((event, session) => {
         if (event === 'PASSWORD_RECOVERY') pedirSenha(session?.user?.email);
@@ -120,13 +161,13 @@
 
       inicio.then(modo => sb.auth.getSession().then(({ data }) => {
         if (modo === 'senha' && data.session) { pedirSenha(data.session.user.email); return; }
-        if (linkErro && data.session) { location.replace(safeNext); return; }
+        if (linkErro && data.session) { entrar(); return; }
         if (!data.session) {
           if (linkErro) show('Este link do e-mail já foi usado ou expirou (cada link funciona uma vez só). Entre com seu e-mail e a senha que você criou.', false);
           return;
         }
         if (linkType === 'invite' || linkType === 'recovery') pedirSenha(data.session.user.email);
-        else location.replace(safeNext);
+        else entrar();
       }));
 
       $('f-login').addEventListener('submit', async e => {
@@ -135,7 +176,7 @@
         $('btn').disabled = true; $('btn').textContent = 'Entrando…';
         const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
         if (error) { show(traduz(error), false); $('btn').disabled = false; $('btn').textContent = 'Entrar'; return; }
-        location.replace(safeNext);
+        entrar();
       });
 
 
@@ -161,7 +202,7 @@
         const u = await sb.auth.updateUser({ password: $('cnova').value });
         if (u.error && !/different/i.test(u.error.message)) { show(traduz(u.error), false); return; }
         show('Senha criada! Entrando…', true);
-        setTimeout(() => location.replace(safeNext), 700);
+        setTimeout(entrar, 700);
       });
 
       $('f-senha').addEventListener('submit', async e => {
@@ -171,7 +212,7 @@
         if (error) { show(/should be different/i.test(error.message) ? 'Essa já é a sua senha atual. Pode entrar com ela.' : traduz(error), false); return; }
         history.replaceState(null, '', here);
         show('Senha criada!', true);
-        setTimeout(() => location.replace(safeNext), 600);
+        setTimeout(entrar, 600);
       });
     }
   </script>

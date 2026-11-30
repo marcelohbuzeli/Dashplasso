@@ -16,6 +16,7 @@
 // os modos que mexem em arquivos ou na conta conferem o login aqui dentro.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.0";
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -130,6 +131,7 @@ async function usuario(req: Request) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
   const { data } = await db.auth.getUser(jwt);
+  if (faltaSegundaEtapa(data?.user, jwt)) return null;
   return data?.user ?? null;
 }
 

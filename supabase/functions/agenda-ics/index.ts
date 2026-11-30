@@ -1,3 +1,4 @@
+import { faltaSegundaEtapa, ERRO_2_ETAPAS } from "../_shared/mfa.ts";
 // Supabase Edge Function: agenda-ics
 // Lê o "endereço secreto no formato iCal" de uma agenda (Google Agenda, Outlook, iCloud…)
 // e devolve os eventos já no horário de Brasília, com repetições expandidas.
@@ -106,7 +107,8 @@ async function usuarioLogado(req: Request): Promise<boolean> {
   const auth = "Bearer " + tok;
   try {
     const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, { headers: { Authorization: auth, apikey } });
-    return r.ok;
+    if (!r.ok) return false;
+    return !faltaSegundaEtapa(await r.json(), tok);
   } catch { return false; }
 }
 
