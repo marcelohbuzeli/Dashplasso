@@ -87,6 +87,8 @@
 <script src="assets/briefing.js?v=2"></script>
 <script src="assets/financas.js?v=10"></script>
 <script src="assets/empresa.js?v=17"></script>
+<script src="assets/roteiro-docx.js?v=2"></script>
+<script src="assets/contrato.js?v=4"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'clientes' });
   const { esc, T } = UI;
@@ -166,6 +168,7 @@
           <div class="divider"></div>
           <div class="eyebrow mb-2">Contrato</div>
           <div class="wrap-row">
+            <button class="btn btn-white btn-sm" data-act="gerar-contrato"><i class="fa-solid fa-file-signature"></i> Gerar contrato</button>
             <button class="btn btn-ghost btn-sm" data-act="renovar"><i class="fa-solid fa-rotate"></i> Renovar</button>
             ${c.status !== 'encerrado' ? '<button class="btn btn-ghost btn-sm" data-act="encerrar"><i class="fa-solid fa-ban"></i> Encerrar contrato</button>' : ''}
             <button class="btn btn-danger btn-sm" data-act="excluir"><i class="fa-solid fa-trash"></i> Excluir cliente</button>
@@ -302,6 +305,7 @@
       window.open(Integracao.whatsappLink(atual, texto), '_blank');
     });
     act('novo-conteudo', () => Empresa.editarConteudo(null, { client: c.name }, () => { s.close(); render(); abrirCliente(id); }));
+    act('gerar-contrato', () => Contrato.abrir(id));
     act('renovar', () => {
       const r = UI.sheet({ title: 'Renovar contrato', html: '<label class="field"><span>Por quantos meses?</span><input class="input" type="number" min="1" id="m" value="6"></label><p class="muted small mt-2">Os novos recebimentos entram no Financeiro depois do último já lançado.</p>', foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-white" id="ok">Renovar</button>' });
       r.$('#ok').onclick = () => { const m = parseInt(r.$('#m').value, 10); if (!m || m < 1) return; const atual = DB.get('clients', id); if (!atual.primeiroVencimento) atual.primeiroVencimento = atual.dueDate || UI.hoje(); DB.put('clients', atual); const n = Integracao.renovarContrato(id, m); r.close(); s.close(); render(); App.toast(`Contrato renovado: ${n} novos recebimentos.`, 'ok'); };

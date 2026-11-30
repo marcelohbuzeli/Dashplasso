@@ -26,6 +26,7 @@ Carteira do iPhone (Apple Pay) ──► lancar.html ──► Financeiro
 2. [`docs/ATALHO-IPHONE.md`](docs/ATALHO-IPHONE.md): lançar compras do Apple Pay automaticamente.
 3. [`docs/APPLE-WATCH.md`](docs/APPLE-WATCH.md): Modo Trabalho pelo Apple Watch e Apple Pay lançando direto no banco.
 4. [`docs/AGENTE-CRIACAO.md`](docs/AGENTE-CRIACAO.md): publicar a função de IA que cria os conteúdos.
+5. [`docs/CONTRATOS.md`](docs/CONTRATOS.md): gerar o contrato do cliente em PDF ou Word, com os dados protegidos.
 
 Sem o banco configurado, o sistema funciona em **modo local**: os dados ficam só neste navegador, como antes.
 
@@ -35,6 +36,7 @@ Sem o banco configurado, o sistema funciona em **modo local**: os dados ficam s�
 assets/config.js       URL e chave pública do Supabase
 assets/core.js         login, sincronização com o banco, menu, backup
 assets/integracao.js   CRM → Gestão → Financeiro
+assets/contrato.js     contrato do cliente (texto único → PDF e Word), montado no navegador
 assets/financas.js     regras do financeiro (parcelas, previsão, categorias)
 supabase/schema.sql    tabela + regras de segurança (RLS) + funções do portal
 supabase/functions/    funções: agente de criação (IA), Drive, agenda e atalho (Apple Watch / Apple Pay)
