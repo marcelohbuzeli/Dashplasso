@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060918">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Plassô | Trends</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="assets/ui.css?v=12">
+<link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
+<style>
+  .barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .barra .select { min-width: 220px; flex: 1; max-width: 360px; }
+  .lista { display: flex; flex-direction: column; }
+  .audio { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .audio:last-child { border-bottom: 0; }
+  .audio .pos { font-size: 20px; font-weight: 600; color: var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; }
+  .audio .nome { font-weight: 600; font-size: 14.5px; }
+  .audio .nome a { color: inherit; text-decoration: none; }
+  .audio .nome a:hover { text-decoration: underline; }
+  .audio .sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .audio .uso { font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+  .audio .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .audio .num b { display: block; font-size: 15px; }
+  .audio .num span { font-size: 11.5px; color: var(--ink-3); }
+  .sobe { color: #8ff3c8; }
+  .duas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .rede { display: inline-flex; align-items: center; gap: 6px; }
+  .trend { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .trend:last-child { border-bottom: 0; }
+  .trend h3 { margin: 0 0 4px; font-size: 16px; }
+  .trend ol { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; }
+  .trend ol li { margin: 3px 0; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .destaque { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .destaque .card h2 { margin: 6px 0 4px; font-size: 20px; }
+  .ideia { font-size: 15px; margin: 8px 0 0; }
+  .ficha { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: 10px; }
+  .ficha div { background: var(--glass-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; }
+  .ficha b { display: block; font-size: 11px; font-weight: 500; color: var(--ink-3); margin-bottom: 2px; }
+  .hist { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hist button.on { outline: 2px solid var(--accent); }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+</style>
+</head>
+<body data-theme="empresa" data-colecoes="trends">
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="brand-mark">P</div><div><div class="brand-name">Empresa</div><div class="brand-sub">Trends · radar do dia</div></div></div>
+    <div class="row"><button class="chip-btn" onclick="UI.menu()" aria-label="Menu"><i class="fa-solid fa-ellipsis"></i></button></div>
+  </header>
+
+  <div class="hero">
+    <div class="eyebrow" id="topo">Instagram e TikTok</div>
+    <h1 class="display mt-2">Trends<br><span class="soft">o que está subindo hoje</span></h1>
+    <p>Todo dia às 7h o Jarvis percorre os Reels e o TikTok, mede quais áudios estão crescendo e quais formatos se repetem, e escolhe o melhor áudio e a melhor trend para cada cliente.</p>
+  </div>
+
+  <section class="card mb-4">
+    <div class="barra">
+      <select class="select" id="quem" aria-label="Ver geral ou um cliente"></select>
+      <button class="btn btn-ghost btn-sm" id="atualizar"><i class="fa-solid fa-rotate"></i> Atualizar agora</button>
+      <span class="tiny muted" id="estado" style="margin-left:auto"></span>
+    </div>
+  </section>
+  <section class="mb-4" id="historico"></section>
+  <section id="conteudo"></section>
+</div>
+
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=14" data-mode="app"></script>
+<script src="assets/ui.js?v=14"></script>
+<script type="text/plain" data-app>
+  UI.mount({ tab: 'empresa' });
+  const { esc } = UI;
+  const $ = id => document.getElementById(id);
+  const norm = c => String(c || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const qp = new URLSearchParams(location.search);
+  let quem = qp.get('cliente') || 'geral';
+  let aberto = qp.get('dia') || '';
+  let redeAudio = 'instagram';
+
+  const hoje = () => new Date().toLocaleDateString('sv-SE');   // AAAA-MM-DD no fuso do navegador
+  const dias = () => DB.list('trends').slice().sort((a, b) => String(b.dia).localeCompare(String(a.dia)));
+  const clientes = () => DB.list('clients').filter(c => c.name && c.status !== 'encerrado').sort((a, b) => a.name.localeCompare(b.name));
+  const fmtData = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const fmtDia = d => d ? new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '';
+  const fmtN = n => !n ? '' : n >= 1e6 ? (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : n >= 1e3 ? Math.round(n / 1e3).toLocaleString('pt-BR') + ' mil' : String(n);
+  const icone = r => r === 'tiktok' ? '<i class="fa-brands fa-tiktok"></i>' : r === 'ambas' ? '<i class="fa-brands fa-instagram"></i> <i class="fa-brands fa-tiktok"></i>' : '<i class="fa-brands fa-instagram"></i>';
+  const nomeRede = r => r === 'tiktok' ? 'TikTok' : r === 'ambas' ? 'Instagram e TikTok' : 'Instagram';
+  const link = (u, t) => u && /^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : t;
+
+  function sincronizarUrl() {
+    const q = new URLSearchParams();
+    if (quem !== 'geral') q.set('cliente', quem);
+    if (aberto) q.set('dia', aberto);
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+  }
+
+  // ---------- barra ----------
+  function renderBarra() {
+    const cs = clientes();
+    $('quem').innerHTML = `<option value="geral">Geral (todos os nichos)</option>` +
+      cs.map(c => `<option value="${esc(c.name)}" ${norm(c.name) === norm(quem) ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    if (quem === 'geral') $('quem').value = 'geral';
+  }
+  $('quem').onchange = e => { quem = e.target.value; sincronizarUrl(); renderConteudo(); };
+
+  $('atualizar').onclick = () => {
+    const d = hoje();
+    const atual = DB.get('trends', 'tr_' + d);
+    if (atual && /na_fila|buscando/.test(atual.status)) { App.toast('A busca de hoje já está em andamento.', 'warn'); return; }
+    DB.put('trends', Object.assign({}, atual || {}, { id: 'tr_' + d, dia: d, origem: 'manual', status: 'na_fila', pedidoEm: new Date().toISOString(), erro: null }));
+    aberto = d; sincronizarUrl(); render();
+    App.toast('Pedido enviado ao Jarvis.', 'ok');
+  };
+
+  // ---------- histórico de dias ----------
+  const rotulo = s => ({ na_fila: '<span class="pill pill-warn">na fila</span>', buscando: '<span class="pill pill-accent"><i class="fa-solid fa-spinner fa-spin"></i> buscando</span>', erro: '<span class="pill pill-danger">erro</span>' }[s] || '');
+  function renderHistorico() {
+    const l = dias();
+    if (!aberto || !l.some(d => d.dia === aberto)) aberto = (l.find(d => d.status === 'pronto') || l[0] || {}).dia || '';
+    if (l.length < 2) { $('historico').innerHTML = ''; return; }
+    $('historico').innerHTML = `<div class="hist">${l.slice(0, 10).map(d => `
+      <button class="btn btn-ghost btn-sm ${d.dia === aberto ? 'on' : ''}" data-dia="${esc(d.dia)}">${fmtDia(d.dia)} ${rotulo(d.status)}</button>`).join('')}</div>`;
+    $('historico').querySelectorAll('[data-dia]').forEach(b => b.onclick = () => { aberto = b.dataset.dia; sincronizarUrl(); renderHistorico(); renderConteudo(); });
+  }
+
+  // ---------- blocos ----------
+  function linhaAudio(a, i) {
+    const cresc = a.cresc > 0 ? `<span class="sobe">+${fmtN(a.cresc)}${a.cresc_pct != null ? ` (${a.cresc_pct}%)` : ''}</span>` : a.novo ? '<span class="pill pill-ok">novo no radar</span>' : '';
+    return `<div class="audio">
+      <div class="pos">${i + 1}</div>
+      <div>
+        <div class="nome">${link(a.link, esc(a.nome || 'Áudio'))}</div>
+        <div class="sub">${esc(a.artista || (a.original ? 'Áudio original' : ''))}${a.vibe ? ' · ' + esc(a.vibe) : ''}</div>
+        ${a.como_usar ? `<div class="uso">${esc(a.como_usar)}</div>` : ''}
+      </div>
+      <div class="num">${a.usos ? `<b>${fmtN(a.usos)}</b><span>${a.rede === 'tiktok' ? 'vídeos' : 'reels'}</span>` : ''}<div class="tiny">${cresc}</div></div>
+    </div>`;
+  }
+
+  function blocoTrend(t, i) {
+    const audio = t.audio ? (DB.get('trends', 'tr_' + aberto)?.audios || []).find(a => a.chave === t.audio) : null;
+    return `<div class="trend">
+      <div class="row-between" style="gap:8px;align-items:flex-start"><h3>${i != null ? i + 1 + '. ' : ''}${esc(t.titulo)}</h3><span class="rede tiny muted">${icone(t.rede)} ${nomeRede(t.rede)}</span></div>
+      ${t.descricao ? `<div class="small">${esc(t.descricao)}</div>` : ''}
+      ${(t.como_fazer || []).length ? `<ol>${t.como_fazer.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
+      ${t.por_que ? `<div class="small muted mt-2">${esc(t.por_que)}</div>` : ''}
+      <div class="pills">
+        ${audio ? `<span class="pill pill-accent">${icone(audio.rede)} ${esc(audio.nome)}</span>` : ''}
+        ${(t.nichos || []).map(n => `<span class="pill">${esc(n)}</span>`).join('')}
+        ${(t.exemplos || []).slice(0, 4).map((e, k) => e.link ? `<a class="pill" href="${esc(e.link)}" target="_blank" rel="noopener">exemplo ${k + 1}${e.views ? ' · ' + esc(e.views) : ''}</a>` : '').join('')}
+      </div>
+    </div>`;
+  }
+
+  function audiosCard(p) {
+    const lista = (p.audios || []).filter(a => a.rede === redeAudio);
+    return `<div class="card mb-4">
+      <div class="card-head row-between" style="flex-wrap:wrap;gap:8px"><span class="eyebrow">Áudios em alta</span>
+        <div class="seg" id="seg-rede">
+          <button class="${redeAudio === 'instagram' ? 'on' : ''}" data-rede="instagram"><i class="fa-brands fa-instagram"></i> Instagram</button>
+          <button class="${redeAudio === 'tiktok' ? 'on' : ''}" data-rede="tiktok"><i class="fa-brands fa-tiktok"></i> TikTok</button>
+        </div>
+      </div>
+      <div class="lista">${lista.length ? lista.slice(0, 20).map(linhaAudio).join('') : '<p class="small muted" style="margin:0">Nenhum áudio desta rede hoje.</p>'}</div>
+    </div>`;
+  }
+
+  // ---------- geral ----------
+  function renderGeral(p) {
+    return `
+      ${p.resumo ? `<div class="card mb-4"><div class="card-head row-between"><span class="eyebrow">Resumo do dia</span><span class="tiny muted">${fmtData(p.em)}</span></div><p style="margin:0">${esc(p.resumo)}</p></div>` : ''}
+      ${audiosCard(p)}
+      ${(p.trends || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Trends da semana</span></div>${p.trends.map(blocoTrend).join('')}</div>` : ''}
+      ${(p.hashtags || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Hashtags subindo no TikTok (Brasil, 7 dias)</span></div>
+        <div class="tags">${p.hashtags.map(h => `<span class="pill">${esc(h.tag)}${h.views ? ' · ' + esc(h.views) + ' views' : ''}</span>`).join('')}</div></div>` : ''}
+      ${rodape(p)}`;
+  }
+
+  // ---------- cliente ----------
+  function renderCliente(p) {
+    const c = (p.clientes || []).find(x => norm(x.cliente) === norm(quem));
+    if (!c) return `<div class="card mb-4"><p class="small muted" style="margin:0">${esc(quem)} ainda não estava na lista de clientes quando esta busca rodou. Clique em Atualizar agora.</p></div>${audiosCard(p)}`;
+    const a = (p.audios || []).find(x => x.chave === (c.audio || {}).chave);
+    const t = c.trend || {};
+    const tBase = (p.trends || []).find(x => norm(x.titulo) === norm(t.titulo));
+    const ficha = [['Texto na tela', t.texto_tela], ['Legenda', t.legenda], ['Quem grava', t.quem_grava]].filter(x => x[1]);
+    return `
+      <div class="destaque mb-4">
+        <div class="card">
+          <span class="eyebrow">Melhor áudio para ${esc(c.cliente)}</span>
+          ${a ? `<h2>${link(a.link, esc(a.nome))}</h2>
+            <div class="small muted">${icone(a.rede)} ${nomeRede(a.rede)}${a.artista ? ' · ' + esc(a.artista) : ''}${a.usos ? ' · ' + fmtN(a.usos) + (a.rede === 'tiktok' ? ' vídeos' : ' reels') : ''}${a.cresc > 0 ? ` · <span class="sobe">+${fmtN(a.cresc)}</span>` : ''}</div>`
+            : `<h2>${esc((c.audio || {}).chave || '—')}</h2>`}
+          ${(c.audio || {}).motivo ? `<p class="small mt-2" style="margin-bottom:0">${esc(c.audio.motivo)}</p>` : ''}
+          ${a && a.como_usar ? `<p class="tiny muted mt-2" style="margin-bottom:0">${esc(a.como_usar)}</p>` : ''}
+        </div>
+        <div class="card">
+          <span class="eyebrow">Melhor trend para ${esc(c.cliente)}</span>
+          <h2>${esc(t.titulo || '—')}</h2>
+          ${tBase ? `<div class="small muted">${icone(tBase.rede)} ${nomeRede(tBase.rede)}${(tBase.exemplos || [])[0]?.link ? ` · <a href="${esc(tBase.exemplos[0].link)}" target="_blank" rel="noopener">ver exemplo</a>` : ''}</div>` : ''}
+          ${t.ideia ? `<p class="ideia">${esc(t.ideia)}</p>` : ''}
+        </div>
+      </div>
+      ${(t.roteiro || []).length || ficha.length ? `<div class="card mb-4">
+        <div class="card-head row-between"><span class="eyebrow">Como gravar</span><button class="btn btn-ghost btn-sm" id="copiar"><i class="fa-regular fa-copy"></i> Copiar</button></div>
+        ${(t.roteiro || []).length ? `<ol style="margin:0;padding-left:20px">${t.roteiro.map(r => `<li style="margin:4px 0">${esc(r)}</li>`).join('')}</ol>` : ''}
+        ${ficha.length ? `<div class="ficha">${ficha.map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join('')}</div>` : ''}
+      </div>` : ''}
+      ${(c.outras || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Outras trends que cabem no nicho</span></div>
+        ${c.outras.map(o => `<div class="trend"><b class="small">${esc(o.titulo)}</b>${o.ideia ? `<div class="small muted mt-1">${esc(o.ideia)}</div>` : ''}</div>`).join('')}</div>` : ''}
+      ${tBase ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">A trend original</span></div>${blocoTrend(tBase, null)}</div>` : ''}
+      ${audiosCard(p)}
+      ${rodape(p)}`;
+  }
+
+  function textoCliente(p) {
+    const c = (p.clientes || []).find(x => norm(x.cliente) === norm(quem)) || {};
+    const a = (p.audios || []).find(x => x.chave === (c.audio || {}).chave) || {};
+    const t = c.trend || {};
+    return [`TREND: ${t.titulo || ''}`, t.ideia, `ÁUDIO: ${a.nome || ''}${a.artista ? ' - ' + a.artista : ''} ${a.link || ''}`,
+      (t.roteiro || []).map((r, i) => `${i + 1}. ${r}`).join('\n'),
+      t.texto_tela ? 'TEXTO NA TELA: ' + t.texto_tela : '', t.legenda ? 'LEGENDA: ' + t.legenda : '', t.quem_grava ? 'QUEM GRAVA: ' + t.quem_grava : ''
+    ].filter(Boolean).join('\n\n');
+  }
+
+  function rodape(p) {
+    const l = p.lidos || {};
+    return `<p class="tiny muted">${l.instagram ? l.instagram + ' reels e ' : ''}${l.tiktok ? l.tiktok + ' vídeos do TikTok percorridos · ' : ''}${(p.fontes || []).map(esc).join(' · ')}${p.limitacoes ? '<br>Limitações: ' + esc(p.limitacoes) : ''}</p>`;
+  }
+
+  function renderConteudo() {
+    const l = dias();
+    const p = l.find(d => d.dia === aberto);
+    const box = $('conteudo');
+    const hojeItem = l.find(d => d.dia === hoje());
+    $('estado').innerHTML = hojeItem ? (hojeItem.status === 'pronto' ? `Atualizado ${fmtData(hojeItem.em)}` : rotulo(hojeItem.status)) : 'A busca de hoje começa às 7h (com o Jarvis ligado)';
+    if (!p) { box.innerHTML = `<div class="card"><p class="small muted" style="margin:0">Nenhuma busca ainda. Clique em <b>Atualizar agora</b> ou espere a busca das 7h (o Jarvis precisa estar ligado no Mac).</p></div>`; return; }
+    if (p.status === 'na_fila') { box.innerHTML = `<div class="card"><span class="small muted"><i class="fa-solid fa-hourglass-half"></i> Na fila do Jarvis. Começa assim que ele estiver ligado no Mac.</span></div>`; return; }
+    if (p.status === 'buscando') { box.innerHTML = `<div class="card"><span class="small muted"><i class="fa-solid fa-spinner fa-spin"></i> O Jarvis está percorrendo os Reels e o TikTok (começou ${fmtData(p.inicioEm)}). Leva de 20 a 40 minutos.</span></div>`; return; }
+    if (p.status === 'erro') { box.innerHTML = `<div class="card"><span class="small" style="color:#ff8b99">A busca falhou: ${esc(p.erro || '')}</span></div>`; return; }
+    box.innerHTML = quem === 'geral' ? renderGeral(p) : renderCliente(p);
+    box.querySelectorAll('[data-rede]').forEach(b => b.onclick = () => { redeAudio = b.dataset.rede; renderConteudo(); });
+    const cp = $('copiar');
+    if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(textoCliente(p)); App.toast('Copiado.', 'ok'); } catch (e) { App.toast('Não deu para copiar.', 'err'); } };
+  }
+
+  function render() {
+    renderBarra(); renderHistorico(); renderConteudo();
+    const n = dias().filter(d => d.status === 'pronto').length;
+    $('topo').textContent = n ? `${n} ${n === 1 ? 'dia' : 'dias'} no radar · Instagram e TikTok` : 'Instagram e TikTok';
+  }
+
+  render();
+  // o resultado chega pelo banco: confere a cada 20 s enquanto houver busca em andamento
+  setInterval(async () => {
+    if (document.hidden || !dias().some(d => /na_fila|buscando/.test(d.status))) return;
+    if (await DB.reload(['trends'])) { renderHistorico(); renderConteudo(); }
+  }, 20000);
+</script>
+</body>
+</html>
