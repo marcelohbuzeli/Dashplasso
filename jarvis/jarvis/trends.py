@@ -176,7 +176,7 @@ class Trends:
                "--mcp-config", cerebro._mcp_config(),
                "--output-format", "stream-json", "--verbose",
                "--permission-mode", cfg.permissao, "--chrome",
-               "--model", cfg.extras.get("modelo_trends") or "sonnet"]
+               "--model", cfg.extras.get("modelo_trends") or "opus"]
         arq = Path(cfg.logs) / f"trends-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
         saida = open(arq, "w", encoding="utf-8")
         ws = Path(cfg.logs).parent / "workspace"

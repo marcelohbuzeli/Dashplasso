@@ -65,7 +65,9 @@ O QUE FAZER
 - Carregue a skill editor-plasso (ferramenta Skill) e siga TUDO o que ela manda, do começo à entrega: edição no MEU EDITOR do
   Marcelo (https://marcelohbuzeli.github.io/Editor/), no Chrome dele (ferramentas mcp__claude-in-chrome__*; carregue-as com ToolSearch numa chamada só).
   NÃO use o Premiere, a menos que a observação peça Premiere (aí use a skill premiere-video-cliente).
-- Brutos: pelo link do "drive", ou no Drive para desktop em CLIENTES/<CLIENTE>/<ANO>/<MM - Mês>/BRUTE/[DD] .../Reels (DD = dia da data do conteúdo).
+- Brutos: SÓ os vídeos da pasta do link "drive" do pedido. Ache o caminho no Mac com
+  python3 ~/.claude/skills/editor-plasso/pasta-do-link.py "<drive>" "<cliente>" (não procure outra pasta nem confira data).
+  Sem link: Drive para desktop em CLIENTES/<CLIENTE>/<ANO>/<MM - Mês>/BRUTE/[DD] .../Reels; mais de uma candidata = erro pedindo o link.
 - Roteiro como guia dos cortes (vazio: use o da pasta, se houver). Identidade: perfil.md na pasta IDENTIDADE VISUAL do cliente.
 - Transcrição: SEMPRE no Mac com transcrever-local.py + __agente.usarPalavras(), como a skill explica (não depende da chave da Groq).
 - Entrega (a skill explica): salvar na galeria (taskId = o "id" do pedido), exportar o vídeo, gravar na pasta EDITADO do conteúdo
