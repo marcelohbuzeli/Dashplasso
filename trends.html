@@ -48,6 +48,12 @@
   .spark { display: block; margin: 4px 0 0 auto; }
   .acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .acoes .btn { padding: 6px 10px; font-size: 12px; }
+  .acoes .btn.tocando { outline: 2px solid var(--accent); }
+  .embed { margin-top: 10px; display: flex; justify-content: center; }
+  .embed iframe { width: 100%; max-width: 340px; aspect-ratio: 9 / 16; border: 0; border-radius: 14px; background: #000; }
+  .refbox { display: grid; gap: 16px; grid-template-columns: minmax(0, 340px) 1fr; align-items: start; }
+  @media (max-width: 720px) { .refbox { grid-template-columns: 1fr; } }
+  .feito { font-size: 12px; color: #8ff3c8; }
   .spark polyline { fill: none; stroke: #8ff3c8; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
   .spark circle { fill: #8ff3c8; }
   .dias-pill { font-size: 11px; color: var(--ink-3); }
@@ -66,6 +72,7 @@
     <div class="brand"><div class="brand-mark">P</div><div><div class="brand-name">Empresa</div><div class="brand-sub">Trends · radar do dia</div></div></div>
     <div class="row"><button class="chip-btn" onclick="UI.menu()" aria-label="Menu"><i class="fa-solid fa-ellipsis"></i></button></div>
   </header>
+  <nav id="subnav"></nav>
 
   <div class="hero">
     <div class="eyebrow" id="topo">Instagram e TikTok</div>
@@ -90,9 +97,9 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=15" data-mode="app"></script>
-<script src="assets/ui.js?v=15"></script>
+<script src="assets/ui.js?v=16"></script>
 <script type="text/plain" data-app>
-  UI.mount({ tab: 'empresa' });
+  UI.mount({ tab: 'empresa', sub: 'trends' });
   const { esc } = UI;
   const $ = id => document.getElementById(id);
   const norm = c => String(c || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -134,9 +141,164 @@
       if (aba) aba.location.href = destino; else location.href = destino;
     } catch (e) { if (aba) aba.close(); App.toast(e.message, 'err'); }
   }
+  // ---------- ouvir ----------
+  const player = new Audio(); player.preload = 'none';
+  let tocando = '';
+  player.onended = () => { tocando = ''; marcarTocando(); };
+  function marcarTocando() {
+    document.querySelectorAll('[data-ouvir]').forEach(b => {
+      const on = b.dataset.ouvir === tocando;
+      b.classList.toggle('tocando', on);
+      b.innerHTML = on ? '<i class="fa-solid fa-pause"></i> Pausar' : '<i class="fa-solid fa-play"></i> Ouvir';
+    });
+  }
+  async function ouvir(a) {
+    if (tocando === a.chave) { player.pause(); tocando = ''; marcarTocando(); return; }
+    try { player.src = await urlAudio(a); tocando = a.chave; marcarTocando(); await player.play(); }
+    catch (e) { tocando = ''; marcarTocando(); App.toast(e.message || 'Não consegui tocar o áudio.', 'err'); }
+  }
+
+  // ---------- referência em vídeo (player oficial do Instagram/TikTok, com som) ----------
+  function embedUrl(link) {
+    const l = String(link || '');
+    let m = l.match(/instagram\.com\/(?:[\w.]+\/)?(?:reel|reels|p)\/([\w-]{5,})/);
+    if (m && m[1] !== 'audio') return `https://www.instagram.com/reel/${m[1]}/embed/`;
+    m = l.match(/tiktok\.com\/@[\w.-]+\/video\/(\d+)/);
+    if (m) return `https://www.tiktok.com/embed/v2/${m[1]}`;
+    return '';
+  }
+  const embedHtml = link => { const u = embedUrl(link); return u ? `<div class="embed"><iframe src="${esc(u)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="Referência"></iframe></div>` : ''; };
+  const refDoAudio = a => (a.exemplos || []).map(x => typeof x === 'string' ? x : x && x.link).find(embedUrl) || '';
+  const refDaTrend = t => (t.exemplos || []).map(x => typeof x === 'string' ? x : x && x.link).find(embedUrl) || '';
+
+  // ---------- transformar em conteúdo ----------
+  const chaveTrend = titulo => 'trend:' + norm(titulo);
+  const jaAdicionados = titulo => DB.list('tasks').filter(t => t.trendKey === chaveTrend(titulo));
+  const HORAS_PADRAO = ['12:00', '19:00'];   // horários fortes de Reels no Brasil (sem métricas do cliente)
+  async function melhorHorario(cliente) {
+    const minimo = Date.now() + 24 * 3600e3;
+    let sem = null, horas = HORAS_PADRAO, base = 'horários fortes de Reels (sem métricas deste cliente)';
+    try {
+      if (App.supabase) {
+        const { data: contas } = await App.supabase.from('ig_contas').select('cliente,cliente_nome,ig_id');
+        const conta = (contas || []).find(x => norm(x.cliente) === norm(cliente) || norm(x.cliente_nome) === norm(cliente));
+        if (conta) {
+          const { data: posts } = await App.supabase.from('ig_metricas_posts').select('publicado,dados').eq('ig_id', conta.ig_id).order('publicado', { ascending: false }).limit(60);
+          const ps = (posts || []).filter(x => x.publicado && x.dados && (x.dados.views || x.dados.reach));
+          if (ps.length >= 8) {
+            const porDia = {}, porHora = {};
+            ps.forEach(x => { const d = new Date(x.publicado), v = Number(x.dados.views || x.dados.reach); (porDia[d.getDay()] = porDia[d.getDay()] || []).push(v); (porHora[d.getHours()] = porHora[d.getHours()] || []).push(v); });
+            const media = l => l.reduce((a, b) => a + b, 0) / l.length;
+            sem = Object.fromEntries(Object.entries(porDia).map(([k, l]) => [k, media(l)]));
+            const hs = Object.entries(porHora).filter(([, l]) => l.length >= 2).map(([h, l]) => [+h, media(l)]).sort((a, b) => b[1] - a[1]);
+            if (hs.length) horas = hs.slice(0, 2).map(([h]) => String(h).padStart(2, '0') + ':00');
+            base = `${ps.length} posts do Instagram dele (melhor média de visualizações)`;
+          }
+        }
+      }
+    } catch (e) { /* segue com o padrão */ }
+    const ocupados = new Set(DB.list('tasks').filter(t => norm(t.client) === norm(cliente) && t.date).map(t => t.date));
+    const maxSem = sem ? Math.max(...Object.values(sem)) : 1;
+    let melhor = null;
+    for (let d = 0; d < 5; d++) {                     // trend envelhece rápido: prefere os primeiros dias
+      const dia = new Date(minimo); dia.setDate(dia.getDate() + d);
+      const iso = dia.toLocaleDateString('sv-SE');
+      for (const h of horas) {
+        const quando = new Date(iso + 'T' + h);
+        if (quando.getTime() < minimo) continue;
+        const fDia = sem ? (sem[quando.getDay()] || maxSem * 0.6) / maxSem : (quando.getDay() === 0 ? 0.85 : 1);
+        const nota = fDia * (1 - d * 0.12) * (ocupados.has(iso) ? 0.7 : 1);
+        if (!melhor || nota > melhor.nota) melhor = { data: iso, hora: h, nota };
+      }
+    }
+    return Object.assign(melhor, { base });
+  }
+
+  function dadosTrend(p, titulo, cliente) {
+    const base = (p.trends || []).find(t => norm(t.titulo) === norm(titulo)) || { titulo };
+    const c = (p.clientes || []).find(x => norm(x.cliente) === norm(cliente));
+    const ad = c && c.trend && norm(c.trend.titulo) === norm(titulo) ? c.trend : null;
+    const chave = (ad && c.audio && c.audio.chave) || base.audio;
+    const audio = (p.audios || []).find(a => a.chave === chave) || null;
+    const ref = (ad && ad.referencia) || refDaTrend(base) || (base.exemplos || []).map(x => x && x.link).find(Boolean) || '';
+    return { base, ad, audio, ref };
+  }
+
+  function transformar(p, titulo) {
+    const cs = clientes();
+    const feitos = jaAdicionados(titulo);
+    const feitoPara = n => feitos.find(t => norm(t.client) === norm(n));
+    const livres = cs.filter(c => !feitoPara(c.name));
+    if (!livres.length) { App.toast('Essa trend já virou conteúdo para todos os clientes.', 'warn'); return; }
+    const inicial = quem !== 'geral' && livres.some(c => norm(c.name) === norm(quem)) ? quem : livres[0].name;
+    const s = UI.sheet({
+      title: 'Transformar em conteúdo',
+      html: `
+        <p class="small muted" style="margin-top:0">Trend: <b>${esc(titulo)}</b></p>
+        <label class="field"><span>Para qual cliente?</span><select class="select" id="tc-cli">${cs.map(c => { const f = feitoPara(c.name); return `<option value="${esc(c.name)}" ${f ? 'disabled' : ''} ${norm(c.name) === norm(inicial) ? 'selected' : ''}>${esc(c.name)}${f ? ' (já adicionado: ' + UI.dataBR(f.date) + ')' : ''}</option>`; }).join('')}</select></label>
+        <div class="small mt-3" id="tc-sug"><i class="fa-solid fa-spinner fa-spin"></i> Calculando o melhor dia e horário…</div>
+        <div class="form-grid mt-3">
+          <label class="field"><span>Dia da postagem</span><input class="input" type="date" id="tc-data"></label>
+          <label class="field"><span>Horário</span><input class="input" type="time" id="tc-hora"></label>
+        </div>
+        <div class="tiny mt-2" id="tc-aviso"></div>
+        ${feitos.length ? `<p class="tiny muted mt-3" style="margin-bottom:0">Já é conteúdo de: ${feitos.map(t => esc(t.client) + ' (' + UI.dataBR(t.date) + (t.time ? ' ' + esc(t.time) : '') + ')').join(' · ')}</p>` : ''}`,
+      foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-white" id="tc-ok"><i class="fa-solid fa-list-check"></i> Criar conteúdo</button>'
+    });
+    const avisar = () => {
+      const v = s.$('#tc-data').value, h = s.$('#tc-hora').value;
+      const ms = v && h ? new Date(v + 'T' + h).getTime() - Date.now() : null;
+      s.$('#tc-aviso').innerHTML = ms != null && ms < 24 * 3600e3 ? '<span style="color:#ffd08a"><i class="fa-solid fa-triangle-exclamation"></i> Menos de 24 h: pode não dar tempo de gravar, editar e aprovar.</span>' : '';
+    };
+    const sugerir = async () => {
+      const cli = s.$('#tc-cli').value;
+      s.$('#tc-sug').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Calculando o melhor dia e horário…';
+      const m = await melhorHorario(cli);
+      if (s.$('#tc-cli').value !== cli) return;
+      s.$('#tc-data').value = m.data; s.$('#tc-hora').value = m.hora;
+      s.$('#tc-sug').innerHTML = `<i class="fa-solid fa-wand-magic-sparkles accent-text"></i> Melhor opção: <b>${fmtDia(m.data)} às ${m.hora}</b> <span class="muted">(pelo menos 24 h a partir de agora; base: ${esc(m.base)}). Pode trocar abaixo.</span>`;
+      avisar();
+    };
+    s.$('#tc-cli').onchange = sugerir;
+    s.$('#tc-data').oninput = avisar; s.$('#tc-hora').oninput = avisar;
+    sugerir();
+    s.$('#tc-ok').onclick = () => {
+      const cli = s.$('#tc-cli').value, data = s.$('#tc-data').value, hora = s.$('#tc-hora').value;
+      if (!cli || !data || !hora) { App.toast('Escolha o cliente, o dia e o horário.', 'warn'); return; }
+      if (jaAdicionados(titulo).some(t => norm(t.client) === norm(cli))) { App.toast('Essa trend já é conteúdo de ' + cli + '.', 'warn'); return; }
+      const { base, ad, audio, ref } = dadosTrend(p, titulo, cli);
+      const passos = (ad && ad.roteiro) || base.como_fazer || [];
+      const ideia = (ad && ad.ideia) || base.descricao || '';
+      const roteiro = [ideia, passos.map((x, i) => `${i + 1}. ${x}`).join('\n'), ad && ad.texto_tela ? 'Texto na tela: ' + ad.texto_tela : ''].filter(Boolean).join('\n\n');
+      const [hh, mm] = hora.split(':');
+      const obs = [`Trend do radar (${fmtDia(p.dia)}): ${base.titulo || titulo}.`,
+        audio ? `Áudio: ${audio.nome || ''}${audio.artista ? ' - ' + audio.artista : ''} (${audio.rede === 'tiktok' ? 'TikTok' : 'Instagram'}) ${audio.link || ''}` : '',
+        ref ? 'Referência: ' + ref : '', ad && ad.quem_grava ? 'Quem grava: ' + ad.quem_grava : '',
+        'Ao publicar, escolha o mesmo áudio dentro do app.'].filter(Boolean).join('\n');
+      const t = {
+        id: UI.T.novoId(), kind: 'post', status: 'afazer', isRejected: false, notes: '', client: cli,
+        headline: `[${hh}h${mm !== '00' ? mm : ''}] REELS Trend: ${base.titulo || titulo}`, type: 'Reels', format: 'Reels',
+        date: data, time: hora, roteiro, legenda: (ad && ad.legenda) || '', observacoes: obs,
+        referenciasLinks: [ref, audio && audio.link].filter(Boolean).join('\n'),
+        trendKey: chaveTrend(titulo), trendDia: p.dia, trendAudio: audio ? audio.chave : ''
+      };
+      DB.put('tasks', t);
+      s.close();
+      App.toast(`Conteúdo criado para ${cli}: ${fmtDia(data)} às ${hora}.`, 'ok');
+      renderConteudo();
+    };
+  }
+  const botaoTransformar = (titulo, rotulo) => {
+    const n = jaAdicionados(titulo).length;
+    return `<button class="btn btn-white btn-sm" data-transformar="${esc(titulo)}"><i class="fa-solid fa-list-check"></i> ${rotulo || 'Transformar em conteúdo'}</button>${n ? ` <span class="feito"><i class="fa-solid fa-check"></i> ${n} ${n === 1 ? 'cliente' : 'clientes'}</span>` : ''}`;
+  };
+
   function acoesAudio(a, extra) {
     const rede = a.rede === 'tiktok' ? 'TikTok' : 'Instagram';
+    const ref = refDoAudio(a);
     return `<div class="acoes">
+      ${a.arquivo ? `<button class="btn btn-ghost btn-sm ${tocando === a.chave ? 'tocando' : ''}" data-ouvir="${esc(a.chave)}"><i class="fa-solid fa-${tocando === a.chave ? 'pause' : 'play'}"></i> ${tocando === a.chave ? 'Pausar' : 'Ouvir'}</button>`
+        : ref ? `<button class="btn btn-ghost btn-sm" data-verref="${esc(ref)}"><i class="fa-solid fa-play"></i> Ouvir num reels</button>` : ''}
       ${a.arquivo ? `<button class="btn btn-white btn-sm" data-editor="${esc(a.chave)}"${extra ? ` data-extra="${extra}"` : ''}><i class="fa-solid fa-scissors"></i> Usar no Meu Editor</button>
       <button class="btn btn-ghost btn-sm" data-baixar="${esc(a.chave)}"><i class="fa-solid fa-download"></i> Baixar</button>` : ''}
       ${/^https:\/\//.test(a.link || '') ? `<a class="btn btn-ghost btn-sm" href="${esc(a.link)}" target="_blank" rel="noopener"><i class="fa-brands fa-${a.rede === 'tiktok' ? 'tiktok' : 'instagram'}"></i> Ver ideias no ${rede}</a>` : ''}
@@ -249,6 +411,10 @@
       ${t.descricao ? `<div class="small">${esc(t.descricao)}</div>` : ''}
       ${(t.como_fazer || []).length ? `<ol>${t.como_fazer.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
       ${t.por_que ? `<div class="small muted mt-2">${esc(t.por_que)}</div>` : ''}
+      <div class="acoes">
+        ${botaoTransformar(t.titulo)}
+        ${refDaTrend(t) ? `<button class="btn btn-ghost btn-sm" data-verref="${esc(refDaTrend(t))}"><i class="fa-solid fa-play"></i> Ver referência com áudio</button>` : ''}
+      </div>
       <div class="pills">
         ${audio ? `<span class="pill pill-accent">${icone(audio.rede)} ${esc(audio.nome)}</span>` : ''}
         ${(t.nichos || []).map(n => `<span class="pill">${esc(n)}</span>`).join('')}
@@ -307,11 +473,14 @@
           ${t.ideia ? `<p class="ideia">${esc(t.ideia)}</p>` : ''}
         </div>
       </div>
-      ${(t.roteiro || []).length || ficha.length ? `<div class="card mb-4">
-        <div class="card-head row-between"><span class="eyebrow">Como gravar</span><button class="btn btn-ghost btn-sm" id="copiar"><i class="fa-regular fa-copy"></i> Copiar</button></div>
-        ${(t.roteiro || []).length ? `<ol style="margin:0;padding-left:20px">${t.roteiro.map(r => `<li style="margin:4px 0">${esc(r)}</li>`).join('')}</ol>` : ''}
-        ${ficha.length ? `<div class="ficha">${ficha.map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join('')}</div>` : ''}
-      </div>` : ''}
+      ${(() => {
+        const ref = t.referencia && embedUrl(t.referencia) ? t.referencia : (tBase ? refDaTrend(tBase) : '');
+        const gravar = `<div class="card-head row-between" style="flex-wrap:wrap;gap:8px"><span class="eyebrow">Como gravar</span><div class="row" style="gap:6px;flex-wrap:wrap">${t.titulo ? botaoTransformar(t.titulo) : ''}<button class="btn btn-ghost btn-sm" id="copiar"><i class="fa-regular fa-copy"></i> Copiar</button></div></div>
+          ${(t.roteiro || []).length ? `<ol style="margin:0;padding-left:20px">${t.roteiro.map(r => `<li style="margin:4px 0">${esc(r)}</li>`).join('')}</ol>` : ''}
+          ${ficha.length ? `<div class="ficha">${ficha.map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join('')}</div>` : ''}`;
+        return ref ? `<div class="card mb-4"><div class="refbox"><div><span class="eyebrow">Referência principal</span>${embedHtml(ref)}<p class="tiny muted mt-2" style="margin-bottom:0">Toque no vídeo para ouvir. <a href="${esc(ref)}" target="_blank" rel="noopener">Abrir no app</a></p></div><div>${gravar}</div></div></div>`
+          : `<div class="card mb-4">${gravar}</div>`;
+      })()}
       ${(c.outras || []).length ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">Outras trends que cabem no nicho</span></div>
         ${c.outras.map(o => `<div class="trend"><b class="small">${esc(o.titulo)}</b>${o.ideia ? `<div class="small muted mt-1">${esc(o.ideia)}</div>` : ''}</div>`).join('')}</div>` : ''}
       ${tBase ? `<div class="card mb-4"><div class="card-head"><span class="eyebrow">A trend original</span></div>${blocoTrend(tBase, null)}</div>` : ''}
@@ -359,6 +528,14 @@
     box.innerHTML = quem === 'geral' ? renderGeral(p) : renderCliente(p);
     box.querySelectorAll('[data-rede]').forEach(b => b.onclick = () => { redeAudio = b.dataset.rede; renderConteudo(); });
     const acharAudio = k => (p.audios || []).find(a => a.chave === k);
+    box.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = () => { const a = acharAudio(b.dataset.ouvir); if (a) ouvir(a); });
+    box.querySelectorAll('[data-transformar]').forEach(b => b.onclick = () => transformar(p, b.dataset.transformar));
+    box.querySelectorAll('[data-verref]').forEach(b => b.onclick = () => {
+      const lugar = b.closest('.trend, .audio > div') || b.parentElement;
+      const aberto = lugar.querySelector(':scope > .embed');
+      if (aberto) { aberto.remove(); return; }
+      lugar.insertAdjacentHTML('beforeend', embedHtml(b.dataset.verref));
+    });
     box.querySelectorAll('[data-baixar]').forEach(b => b.onclick = () => { const a = acharAudio(b.dataset.baixar); if (a) baixarAudio(a); });
     box.querySelectorAll('[data-editor]').forEach(b => b.onclick = () => {
       const a = acharAudio(b.dataset.editor); if (!a) return;

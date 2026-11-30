@@ -24,6 +24,7 @@
     { id: 'clientes', href: 'clients.html', label: 'Clientes', icon: 'fa-user-group' },
     { id: 'instagram', href: 'instagram.html', label: 'Instagram', icon: 'fa-camera-retro' },
     { id: 'pirata', href: 'pirata.html', label: 'Pirata', icon: 'fa-skull-crossbones' },
+    { id: 'trends', href: 'trends.html', label: 'Trends', icon: 'fa-arrow-trend-up' },
     { id: 'criacao', href: 'criacao.html', label: 'Criação IA', icon: 'fa-wand-magic-sparkles' }
   ];
 
