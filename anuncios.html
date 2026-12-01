@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060918">
+<title>Pesquisa de anúncios · Plassô</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="assets/ui.css?v=12">
+<link rel="stylesheet" href="assets/pirata.css?v=1">
+<style>
+  .wrap { max-width: 1180px; padding-bottom: calc(40px + var(--safe-b)); }
+</style>
+<link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
+</head>
+<body data-theme="empresa">
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="brand-mark">P</div><div><div class="brand-name">Plassô Marketing</div><div class="brand-sub">Pesquisa de anúncios</div></div></div>
+  </header>
+
+  <div class="hero">
+    <div class="eyebrow">Preparado para</div>
+    <h1 class="display mt-2" id="cliente-nome">&nbsp;</h1>
+    <p>Pesquisamos na Biblioteca de Anúncios da Meta os anúncios que estão no ar há mais tempo e com mais cópias no seu nicho (sinal de que estão vendendo), entendemos por que funcionam e adaptamos para você. Toque nas referências para assistir.</p>
+  </div>
+
+  <div id="app"><div class="card empty mt-6"><i class="fa-solid fa-spinner fa-spin"></i> Carregando…</div></div>
+  <p class="tiny muted center mt-8">Link exclusivo seu. Não compartilhe.</p>
+</div>
+
+<script src="assets/config.js?v=10"></script>
+<script src="assets/pirata-relatorio.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  const cfg = window.PLASSO_CONFIG || {};
+  const qs = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const erro = msg => { $('app').innerHTML = `<div class="card empty mt-6"><i class="fa-solid fa-link-slash"></i> ${esc(msg)}</div>`; $('cliente-nome').textContent = 'Plassô'; };
+
+  async function carregar() {
+    const r = await fetch(cfg.SUPABASE_URL + '/rest/v1/rpc/portal_pirata', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_token: qs.get('t') || '', p_id: qs.get('p') || '' })
+    });
+    if (!r.ok) throw new Error('Erro ' + r.status);
+    return r.json();
+  }
+
+  carregar().then(p => {
+    if (!p) { erro('Link inválido ou expirado. Peça um novo link à agência.'); return; }
+    $('cliente-nome').textContent = p.cliente || '';
+    document.title = 'Pesquisa de anúncios · ' + (p.cliente || 'Plassô');
+    $('app').innerHTML = PirataRel.html(p, p.urls || {}, { cliente: true });
+    PirataRel.ligar($('app'));
+  }).catch(() => erro('Não deu para carregar agora. Tente de novo em instantes.'));
+})();
+</script>
+</body>
+</html>
