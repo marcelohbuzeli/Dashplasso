@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0806">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plassô">
+<title>Plassô | Jornada</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="icon" href="assets/icons/favicon-home.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-home.png">
+<style>
+  /* ===== Jornada: quarto escuro, ripado de madeira, luz âmbar, tipografia editorial ===== */
+  .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -.01em; }
+  body[data-theme="jornada"]::after {
+    content: ""; position: fixed; inset: 0 0 auto 0; height: 420px; z-index: -1; pointer-events: none;
+    background: repeating-linear-gradient(90deg, rgba(120,72,30,.10) 0 14px, rgba(0,0,0,.18) 14px 18px);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.9), transparent);
+            mask-image: linear-gradient(180deg, rgba(0,0,0,.9), transparent);
+  }
+  .j-hero { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; margin: 4px 0 22px; }
+  .j-title { font-size: clamp(40px, 10vw, 76px); line-height: .95; margin: 8px 0 0; }
+  .j-title i { color: var(--accent); }
+  .j-frase { margin: 14px 0 0; color: var(--ink-2); max-width: 560px; font-size: 16px; }
+  @media (max-width: 560px) { .j-hero { grid-template-columns: 1fr; } }
+
+  /* moeda 3D da sequência */
+  .coin-wrap { perspective: 700px; display: grid; justify-items: center; gap: 8px; }
+  .coin { width: 112px; height: 112px; position: relative; transform-style: preserve-3d; animation: coin 9s ease-in-out infinite; }
+  .coin .face { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; backface-visibility: hidden;
+    background: radial-gradient(circle at 32% 28%, #ffe7b0 0%, #f2a83b 38%, #a75f12 78%, #5e3307 100%);
+    box-shadow: inset 0 0 0 5px rgba(255,236,190,.35), inset 0 -10px 18px rgba(70,35,4,.55), 0 18px 40px -12px rgba(242,150,48,.75); }
+  .coin .face.back { transform: rotateY(180deg); }
+  .coin .n { font: 600 40px/1 var(--font); color: #3b2104; text-shadow: 0 1px 0 rgba(255,240,200,.6); font-variant-numeric: tabular-nums; }
+  .coin .face.back i { font-size: 40px; color: #3b2104; }
+  .coin .edge { position: absolute; inset: 0; border-radius: 50%; transform: translateZ(-6px); background: #6b3a08; }
+  @keyframes coin { 0%,100% { transform: rotateY(-22deg) rotateX(8deg) translateY(0); } 45% { transform: rotateY(22deg) rotateX(-4deg) translateY(-6px); } 50% { transform: rotateY(180deg) translateY(-6px); } 95% { transform: rotateY(338deg) rotateX(8deg); } }
+  .coin-lbl { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+
+  /* tarefas */
+  .area-t { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 6px; display: flex; align-items: center; gap: 8px; }
+  .area-t i { color: var(--accent); }
+  .task { display: flex; gap: 12px; align-items: flex-start; padding: 11px 12px; border-radius: 16px; cursor: pointer; transition: background .15s, transform .15s; }
+  .task:hover { background: rgba(255,255,255,.04); }
+  .task:active { transform: scale(.99); }
+  .task .bx { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.28); flex: 0 0 auto; display: grid; place-items: center; margin-top: 1px; transition: all .25s cubic-bezier(.2,.9,.3,1.4); }
+  .task.done .bx { background: var(--accent); border-color: var(--accent); color: var(--on-accent); transform: scale(1.08); box-shadow: 0 0 18px -2px var(--accent); }
+  .task .bx i { font-size: 12px; opacity: 0; transform: scale(.4); transition: all .25s; }
+  .task.done .bx i { opacity: 1; transform: none; }
+  .task.done .tx { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+  .prog-big { height: 10px; border-radius: 10px; background: rgba(255,255,255,.07); overflow: hidden; }
+  .prog-big > span { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg, #a75f12, var(--accent), #ffe0a0); box-shadow: 0 0 20px var(--glow); transition: width .7s cubic-bezier(.2,.8,.2,1); }
+
+  /* nota do mentor */
+  .nota-ring { width: 92px; height: 92px; position: relative; flex: 0 0 auto; }
+  .nota-ring svg { transform: rotate(-90deg); }
+  .nota-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 500 30px/1 var(--font); }
+  .mentor-txt { white-space: pre-line; color: var(--ink-2); }
+
+  /* relatório */
+  .rel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .fld { display: grid; gap: 6px; }
+  .fld label { font-size: 12px; color: var(--ink-3); }
+  .tog { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--line); cursor: pointer; user-select: none; }
+  .tog.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+  .tog .sw { width: 38px; height: 22px; border-radius: 22px; background: rgba(255,255,255,.15); position: relative; transition: background .2s; flex: 0 0 auto; }
+  .tog .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .25s cubic-bezier(.2,.9,.3,1.3); }
+  .tog.on .sw { background: var(--accent); }
+  .tog.on .sw::after { transform: translateX(16px); }
+  .step { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .step button { width: 34px; height: 34px; border-radius: 12px; border: 0; background: rgba(255,255,255,.08); }
+  .step input { width: 60px; text-align: center; background: transparent; border: 0; color: #fff; font: 500 18px var(--font); font-variant-numeric: tabular-nums; }
+  .slider { width: 100%; accent-color: var(--accent); }
+
+  /* KPIs e gráficos */
+  .kpi3d { padding: 18px; border-radius: 24px; background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); border: 1px solid var(--line); position: relative; overflow: hidden; transform-style: preserve-3d; }
+  .kpi3d .lbl { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .kpi3d .val { font: 500 clamp(26px, 6vw, 34px)/1.05 var(--font); letter-spacing: -.03em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .kpi3d .sub { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+  .kpi3d .ico { position: absolute; right: 14px; top: 12px; font-size: 22px; color: var(--accent); opacity: .9; }
+  .linechart { width: 100%; height: 190px; display: block; }
+  .heat { display: grid; grid-template-columns: 92px repeat(28, 1fr); gap: 3px; align-items: center; font-size: 11px; color: var(--ink-3); }
+  .heat .c { aspect-ratio: 1; border-radius: 4px; background: rgba(255,255,255,.06); }
+  .heat .c.on { background: var(--accent); box-shadow: 0 0 8px -2px var(--accent); }
+  .heat .c.meio { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .funil { display: grid; gap: 8px; }
+  .funil .fr { display: grid; grid-template-columns: 110px 1fr 54px; gap: 10px; align-items: center; font-size: 13px; }
+  .funil .fb { height: 26px; border-radius: 9px; background: linear-gradient(90deg, #7a430c, var(--accent)); min-width: 4px; transition: width .7s cubic-bezier(.2,.8,.2,1); }
+
+  /* sonhos: cartões 3D com objeto flutuando */
+  .dreams { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  .dream { perspective: 900px; cursor: pointer; }
+  .dream-in { position: relative; aspect-ratio: 4/5; border-radius: 28px; transform-style: preserve-3d; transition: transform .25s ease-out; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+  .dream .bg { position: absolute; inset: 0; border-radius: 28px; overflow: hidden; border: 1px solid rgba(255,255,255,.1);
+    background: radial-gradient(120% 80% at 50% 0%, rgba(242,168,59,.35), transparent 60%), linear-gradient(170deg, #2a1a0e, #0e0907); box-shadow: 0 30px 60px -25px rgba(0,0,0,.9); }
+  .dream .bg img { width: 100%; height: 100%; object-fit: cover; opacity: .82; }
+  .dream .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(8,5,3,.92) 100%); }
+  .dream .bg::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.14) 50%, transparent 65%); transform: translateX(var(--sh, -60%)); transition: transform .3s; }
+  .dream .obj { position: absolute; left: 0; right: 0; top: 16%; text-align: center; transform: translateZ(80px); animation: flutua 5s ease-in-out infinite; pointer-events: none; }
+  .dream .obj i { font-size: 72px; color: #ffd58a;
+    text-shadow: 1px 1px 0 #e8962c, 2px 2px 0 #d4831f, 3px 3px 0 #bd7016, 4px 4px 0 #a55f10, 5px 5px 0 #8b4e0b, 6px 6px 0 #713f08, 8px 14px 22px rgba(0,0,0,.7), 0 0 40px rgba(242,168,59,.45); }
+  .dream.tem-img .obj { top: 10%; }
+  .dream.tem-img .obj i { font-size: 44px; }
+  .dream .inf { position: absolute; left: 18px; right: 18px; bottom: 18px; transform: translateZ(45px); }
+  .dream .inf h3 { margin: 0; font-size: 28px; line-height: 1.02; }
+  .dream .inf .mc { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+  .dream .inf .bar { margin-top: 10px; height: 7px; }
+  .dream .badge { position: absolute; top: 14px; right: 14px; transform: translateZ(60px); }
+  .dream.ok .bg { border-color: rgba(242,168,59,.7); box-shadow: 0 0 0 1px rgba(242,168,59,.4), 0 30px 70px -20px rgba(242,150,48,.55); }
+  .dream.novo .dream-in { display: grid; place-items: center; border: 1.5px dashed rgba(255,255,255,.2); border-radius: 28px; color: var(--ink-3); }
+  @keyframes flutua { 0%,100% { transform: translateZ(80px) translateY(0) rotate(-2deg); } 50% { transform: translateZ(80px) translateY(-12px) rotate(2deg); } }
+
+  /* estante: livros 3D sobre prateleira de madeira */
+  .shelf { position: relative; padding: 26px 8px 0; perspective: 1100px; }
+  .shelf-row { display: flex; gap: 30px; align-items: flex-end; overflow-x: auto; padding: 10px 18px 22px; scrollbar-width: none; min-height: 230px; }
+  .shelf-row::-webkit-scrollbar { display: none; }
+  .plank { height: 18px; margin: -14px 0 0; border-radius: 4px; position: relative; z-index: 0;
+    background: repeating-linear-gradient(90deg, #6b4220 0 3px, #5a361a 3px 7px, #734826 7px 9px), #5d381b;
+    box-shadow: 0 14px 30px -8px rgba(0,0,0,.9), inset 0 2px 0 rgba(255,210,150,.18); }
+  .plank::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 40px; background: radial-gradient(60% 100% at 50% 0%, rgba(242,150,48,.18), transparent); }
+  .book-w { flex: 0 0 auto; display: grid; justify-items: center; gap: 10px; cursor: pointer; position: relative; z-index: 1; }
+  .book { --w: 118px; --h: 176px; --t: 26px; width: var(--w); height: var(--h); position: relative; transform-style: preserve-3d; transform: rotateY(-32deg) rotateX(4deg); transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+  .book-w:hover .book, .book-w:focus-visible .book { transform: rotateY(-6deg) rotateX(2deg) translateZ(30px) translateY(-8px); }
+  .book.big { --w: 150px; --h: 226px; --t: 32px; }
+  .book > div { position: absolute; }
+  .book .fr { inset: 0; transform: translateZ(calc(var(--t) / 2)); border-radius: 2px 6px 6px 2px; overflow: hidden; background: #3a2414; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+  .book .fr img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+  .book .fr::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(0,0,0,.35) 0, rgba(255,255,255,.18) 3%, rgba(0,0,0,.1) 6%, transparent 12%, transparent 80%, rgba(255,255,255,.08)); }
+  .book .bk { inset: 0; transform: translateZ(calc(var(--t) / -2)) rotateY(180deg); background: #2a190d; border-radius: 6px 2px 2px 6px; box-shadow: 30px 20px 40px rgba(0,0,0,.7); }
+  .book .sp { top: 0; height: 100%; width: var(--t); left: calc(50% - var(--t) / 2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); background: linear-gradient(90deg, #1d1109, #4a2d17 40%, #1d1109); }
+  .book .pg { top: 3px; height: calc(100% - 6px); width: calc(var(--t) - 4px); left: calc(50% - (var(--t) - 4px) / 2); transform: rotateY(90deg) translateZ(calc(var(--w) / 2 - 3px)); background: repeating-linear-gradient(90deg, #f3e8d2 0 1px, #d8ccb4 1px 2px); }
+  .book .gen { position: absolute; inset: 0; padding: 14px 12px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(160deg, var(--c1, #6b3a12), var(--c2, #1d1109)); }
+  .book .gen b { font: 400 21px/1.02 'Instrument Serif', Georgia, serif; color: #fff3df; }
+  .book .gen small { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,240,220,.7); }
+  .book-w .cap { width: 130px; text-align: center; font-size: 12px; color: var(--ink-2); line-height: 1.25; }
+  .book-w .cap .pill { margin-top: 6px; }
+  .shadow-floor { position: absolute; bottom: -6px; left: 10%; right: 10%; height: 16px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(8px); z-index: -1; }
+
+  .dec { display: flex; gap: 12px; align-items: flex-start; padding: 12px 4px; border-top: 1px solid var(--line); }
+  .dec:first-child { border-top: 0; }
+  .fade-in { animation: fadeUp .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .confete { position: fixed; z-index: 9999; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; }
+  /* cérebro: grafo vivo */
+  .brain { position: relative; height: min(72vh, 720px); border-radius: 28px; overflow: hidden; background: radial-gradient(80% 70% at 50% 45%, #120c08 0%, #050403 70%); border: 1px solid rgba(255,255,255,.08); touch-action: none; }
+  .brain canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  .brain canvas.arrastando { cursor: grabbing; }
+  .brain .hud { position: absolute; left: 14px; top: 14px; right: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; pointer-events: none; }
+  .brain .hud > * { pointer-events: auto; }
+  .brain .lg { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 6px 10px; border-radius: 999px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.1); cursor: pointer; user-select: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .brain .lg.off { opacity: .35; }
+  .brain .lg i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .brain .busca { margin-left: auto; width: 180px; height: 34px; border-radius: 999px; padding: 0 14px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 13px; }
+  .brain .zoom { position: absolute; right: 14px; bottom: 14px; display: grid; gap: 6px; }
+  .brain .stat { position: absolute; left: 16px; bottom: 14px; font-size: 11px; color: var(--ink-3); letter-spacing: .08em; text-transform: uppercase; }
+  .no-det { border-left: 3px solid var(--cor, var(--accent)); }
+  @media (max-width: 560px) { .brain .busca { width: 100%; margin-left: 0; } }
+  @media (prefers-reduced-motion: reduce) { .coin, .dream .obj { animation: none; } .book, .dream-in { transition: none; } }
+</style>
+</head>
+<body data-theme="jornada">
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark"><i class="fa-solid fa-mountain-sun"></i></div>
+      <div><div class="brand-name">Jornada</div><div class="brand-sub" id="j-sub"></div></div>
+    </div>
+    <div class="row">
+      <button class="chip-btn" onclick="UI.menu()" aria-label="Menu da conta"><i class="fa-solid fa-ellipsis"></i></button>
+    </div>
+  </header>
+
+  <section class="j-hero">
+    <div>
+      <div class="eyebrow" id="j-eyebrow"></div>
+      <h1 class="j-title serif" id="j-title"></h1>
+      <p class="j-frase" id="j-frase"></p>
+    </div>
+    <div class="coin-wrap" title="Dias seguidos cumprindo o essencial">
+      <div class="coin"><div class="edge"></div><div class="face"><span class="n" id="j-streak">0</span></div><div class="face back"><i class="fa-solid fa-fire"></i></div></div>
+      <div class="coin-lbl">dias seguidos</div>
+    </div>
+  </section>
+
+  <div class="seg mb-4" id="tabs">
+    <button data-tab="hoje" class="on"><i class="fa-solid fa-sun"></i> Hoje</button>
+    <button data-tab="placar"><i class="fa-solid fa-chart-line"></i> Placar</button>
+    <button data-tab="sonhos"><i class="fa-solid fa-gem"></i> Sonhos</button>
+    <button data-tab="estante"><i class="fa-solid fa-book"></i> Estante</button>
+    <button data-tab="cerebro"><i class="fa-solid fa-brain"></i> Cérebro</button>
+  </div>
+
+  <!-- HOJE -->
+  <div data-pane="hoje" class="stack-lg">
+    <div class="grid lg-g-main">
+      <div class="stack-lg" style="min-width:0">
+        <div class="card card-lg fade-in">
+          <div class="card-head"><h2 class="h2">Tarefas do mentor</h2><span class="pill pill-accent" id="t-count"></span></div>
+          <div class="prog-big"><span id="t-prog" style="width:0"></span></div>
+          <div id="tarefas"></div>
+        </div>
+        <div class="card card-lg fade-in">
+          <div class="card-head"><h2 class="h2">Relatório da noite</h2><span class="pill" id="rel-status"></span></div>
+          <p class="muted small" style="margin:-6px 0 14px">10 minutos de honestidade. O mentor lê amanhã às 6h30.</p>
+          <div id="relatorio"></div>
+        </div>
+      </div>
+      <div class="stack-lg" style="min-width:0">
+        <div class="card card-lg card-accent fade-in" id="mentor-card"></div>
+        <div class="card card-lg fade-in">
+          <div class="card-head"><h2 class="h2">Cobranças</h2><span class="pill" id="cob-count"></span></div>
+          <div id="cobrancas" class="list"></div>
+        </div>
+        <div class="card card-lg fade-in" id="lendo-card"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLACAR -->
+  <div data-pane="placar" class="hidden stack-lg">
+    <div class="grid g-2 lg-g-4" id="kpis"></div>
+    <div class="grid lg-g-main">
+      <div class="card card-lg"><div class="card-head"><h2 class="h2">Peso</h2><span class="pill" id="peso-pill"></span></div><div id="peso-chart"></div></div>
+      <div class="card card-lg"><div class="card-head"><h2 class="h2">Funil do mês</h2><span class="pill" id="funil-pill"></span></div><div id="funil" class="funil"></div></div>
+    </div>
+    <div class="card card-lg"><div class="card-head"><h2 class="h2">Hábitos, últimos 28 dias</h2></div><div id="heat" class="heat"></div></div>
+    <div class="card card-lg">
+      <div class="card-head"><h2 class="h2">Números base</h2><button class="btn btn-ghost btn-sm" onclick="editarBase()"><i class="fa-solid fa-pen"></i> Ajustar</button></div>
+      <div id="base" class="list"></div>
+    </div>
+  </div>
+
+  <!-- SONHOS -->
+  <div data-pane="sonhos" class="hidden stack-lg">
+    <p class="muted" style="margin:0 0 4px;max-width:620px">Cada prêmio só chega <b style="color:#fff">depois</b> do marco. Toque num sonho para colocar a foto dele (cole o link de uma imagem do Pinterest).</p>
+    <div class="dreams" id="dreams"></div>
+  </div>
+
+  <!-- ESTANTE -->
+  <div data-pane="estante" class="hidden stack-lg">
+    <div class="card card-lg" style="overflow:hidden">
+      <div class="card-head"><h2 class="h2">Lendo agora</h2><button class="btn btn-ghost btn-sm" onclick="novoLivro()"><i class="fa-solid fa-plus"></i> Livro</button></div>
+      <div class="shelf"><div class="shelf-row" id="sh-lendo"></div><div class="plank"></div></div>
+    </div>
+    <div class="card card-lg" style="overflow:hidden">
+      <div class="card-head"><h2 class="h2">Próximos da trilha</h2><span class="pill" id="fila-count"></span></div>
+      <div class="shelf"><div class="shelf-row" id="sh-fila"></div><div class="plank"></div></div>
+    </div>
+    <div class="card card-lg" style="overflow:hidden">
+      <div class="card-head"><h2 class="h2">Já lidos</h2><span class="pill" id="lidos-count"></span></div>
+      <div class="shelf"><div class="shelf-row" id="sh-lidos"></div><div class="plank"></div></div>
+    </div>
+    <div class="card card-lg">
+      <div class="card-head"><h2 class="h2">Decisões e compromissos</h2><button class="btn btn-ghost btn-sm" onclick="novaDecisao()"><i class="fa-solid fa-plus"></i> Decisão</button></div>
+      <div id="decisoes"></div>
+    </div>
+  </div>
+
+  <!-- CÉREBRO -->
+  <div data-pane="cerebro" class="hidden stack-lg">
+    <p class="muted" style="margin:0;max-width:640px">Tudo o que você aprende vira um ponto, e as ideias que conversam entre si ficam ligadas. Arraste, aproxime com dois dedos ou com a rodinha, e toque num ponto para ver as ligações.</p>
+    <div class="brain" id="brain">
+      <canvas id="brain-cv" aria-label="Mapa de conhecimento"></canvas>
+      <div class="hud" id="brain-hud"></div>
+      <div class="zoom"><button class="chip-btn" id="z-mais" aria-label="Aproximar"><i class="fa-solid fa-plus"></i></button><button class="chip-btn" id="z-menos" aria-label="Afastar"><i class="fa-solid fa-minus"></i></button><button class="chip-btn" id="z-centro" aria-label="Centralizar"><i class="fa-solid fa-expand"></i></button></div>
+      <div class="stat" id="brain-stat"></div>
+    </div>
+    <div class="grid lg-g-main">
+      <div class="card card-lg" id="no-det"><p class="muted small">Toque num ponto do mapa para ver o que ele é e com o que se liga.</p></div>
+      <div class="card card-lg">
+        <div class="card-head"><h2 class="h2">Novo conceito</h2></div>
+        <div class="stack">
+          <input class="input" id="nc-nome" placeholder="Ex.: Fazer menos, mas melhor">
+          <textarea class="textarea" id="nc-def" rows="2" placeholder="O que essa ideia significa, com as suas palavras"></textarea>
+          <button class="btn btn-accent" onclick="novoConceito()"><i class="fa-solid fa-plus"></i> Colocar no cérebro</button>
+          <p class="tiny muted">O mentor também cria e liga conceitos sozinho, a partir das suas fichas.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=15" data-mode="app"></script>
+<script src="assets/ui.js?v=17"></script>
+<script type="text/plain" data-app>
+  UI.mount({ tab: 'jornada' });
+  const { esc } = UI;
+  const $ = id => document.getElementById(id);
+  const hoje = UI.hoje;
+  const C = { conc: 'life_jornada_conceitos', dias: 'life_jornada_dias', sonhos: 'life_jornada_sonhos', livros: 'life_jornada_livros', fichas: 'life_jornada_fichas', dec: 'life_jornada_decisoes', cfg: 'life_jornada_config' };
+  const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+  const slug = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const brl0 = v => 'R$ ' + Math.round(num(v)).toLocaleString('pt-BR');
+
+  // ---------- dados iniciais (só na primeira vez) ----------
+  const CFG_PADRAO = { inicio: '2026-12-01', divida_inicial: 4000, divida_atual: 4000, recorrente: 2500, meta_mes: 15000, peso_inicial: 84, peso_base: 74, peso_meta: 68, acordar: '07:00' };
+  if (!DB.getValue(C.cfg, null)) DB.setValue(C.cfg, CFG_PADRAO);
+  const cfg = () => ({ ...CFG_PADRAO, ...(DB.getValue(C.cfg, {}) || {}) });
+
+  if (!DB.list(C.sonhos).length) DB.putMany(C.sonhos, [
+    { id: 'so_jantar', ordem: 1, titulo: 'Jantar sem culpa', icone: 'fa-utensils', marco: 'Dívida de R$ 4 mil quitada', alvo: { tipo: 'divida', valor: 0 } },
+    { id: 'so_apto', ordem: 2, titulo: 'Apartamento novo', icone: 'fa-building', marco: '3 meses seguidos com R$ 12 mil+ recorrentes', alvo: { tipo: 'recorrente', valor: 12000 } },
+    { id: 'so_lavaseca', ordem: 3, titulo: 'Lava e seca', icone: 'fa-shirt', marco: 'Junto com a casa nova', alvo: { tipo: 'recorrente', valor: 12000 } },
+    { id: 'so_lavaloucas', ordem: 4, titulo: 'Lava-louças', icone: 'fa-sink', marco: 'Junto com a casa nova', alvo: { tipo: 'recorrente', valor: 12000 } },
+    { id: 'so_carroar', ordem: 5, titulo: 'Carro com ar', icone: 'fa-car', marco: 'Junto com a casa nova', alvo: { tipo: 'recorrente', valor: 12000 } },
+    { id: 'so_corpo', ordem: 6, titulo: 'Corpo definido', icone: 'fa-dumbbell', marco: '68 kg com mais músculo', alvo: { tipo: 'peso', valor: 68 } },
+    { id: 'so_perfumes', ordem: 7, titulo: 'Guarda-roupa e perfumes', icone: 'fa-spray-can-sparkles', marco: 'R$ 30 mil/mês recorrentes', alvo: { tipo: 'recorrente', valor: 30000 } },
+    { id: 'so_viagem', ordem: 8, titulo: 'Viagem com quem eu amo', icone: 'fa-plane-departure', marco: 'R$ 60 mil/mês recorrentes', alvo: { tipo: 'recorrente', valor: 60000 } },
+    { id: 'so_carro600', ordem: 9, titulo: 'Carro de R$ 600 mil', icone: 'fa-car-side', marco: 'O caminho: R$ 150 mil/mês', alvo: { tipo: 'recorrente', valor: 150000 } },
+    { id: 'so_casa3mi', ordem: 10, titulo: 'Casa de R$ 3 milhões', icone: 'fa-house-chimney', marco: 'O caminho: R$ 150 mil/mês', alvo: { tipo: 'recorrente', valor: 150000 } }
+  ]);
+
+  if (!DB.list(C.livros).length) DB.putMany(C.livros, [
+    ['Essencialismo', 'Greg McKeown', 'Essentialism McKeown', 'lendo', 1, '2026-12-01'],
+    ['Ofertas de $100 Milhões', 'Alex Hormozi', '$100M Offers Hormozi', 'fila', 2], ['A Psicologia Financeira', 'Morgan Housel', 'The Psychology of Money Housel', 'fila', 3],
+    ['Leads de $100 Milhões', 'Alex Hormozi', '$100M Leads Hormozi', 'fila', 4], ['Receita Previsível', 'Aaron Ross', 'Predictable Revenue Aaron Ross', 'fila', 5],
+    ['Sonho Grande', 'Cristiane Correa', 'Sonho Grande Cristiane Correa', 'fila', 6], ['Hábitos Atômicos', 'James Clear', 'Atomic Habits James Clear', 'fila', 7],
+    ['O Almanaque de Naval Ravikant', 'Eric Jorgenson', 'The Almanack of Naval Ravikant', 'fila', 8], ['Geração de Valor', 'Flávio Augusto', 'Geração de Valor Flávio Augusto', 'fila', 9],
+    ['Quem, não como', 'Dan Sullivan e Benjamin Hardy', 'Who Not How Sullivan', 'fila', 10], ['De Zero a Um', 'Peter Thiel', 'Zero to One Peter Thiel', 'fila', 11],
+    ['Campeões Ocultos', 'Hermann Simon', 'Hidden Champions Hermann Simon', 'fila', 12], ['O Poder do Hábito', 'Charles Duhigg', 'The Power of Habit Duhigg', 'lido', 0]
+  ].map(([titulo, autor, busca, status, ordem, inicio]) => ({ id: 'lv_' + slug(titulo), titulo, autor, busca, status, ordem, inicio: inicio || null, capa: null })));
+
+  if (!DB.list(C.dec).length) DB.putMany(C.dec, [
+    ['Nada de funcionalidade nova no sistema até fechar 3 clientes novos', '2026-12-31', ['c_procrastinacao-produtiva']],
+    ['Duas contas (empresa e pessoal) + salário fixo para mim', '2026-12-05', ['c_gratificacao-adiada']],
+    ['Primeiros R$ 4 mil extras vão para a dívida', '2026-12-31', ['c_premio-por-marco']],
+    ['Teto semanal para comer fora', '2026-12-02', ['c_gratificacao-adiada']],
+    ['Fazer a oferta do sistema para os 5 leads dos stories', '2026-12-07', ['c_oferta-irresistivel', 'c_ancoragem-de-preco']]
+  ].map(([texto, cobrar_em, conceitos]) => ({ id: App.uid('de_'), data: '2026-12-01', texto, origem: 'Mentor', cobrar_em, status: 'aberta', conceitos })));
+
+  // conceitos: os nós do Cérebro. ligados = outros conceitos; livros = livros onde a ideia aparece
+  if (!DB.list(C.conc).length) DB.putMany(C.conc, [
+    ['Alavancagem', 'Fazer o dinheiro crescer sem que as suas horas cresçam junto. Quatro tipos: pessoas, capital, código/IA e mídia.', ['Dois motores', 'Renda previsível', 'Identidade de dono'], ['O Almanaque de Naval Ravikant', 'Quem, não como']],
+    ['Oferta irresistível', 'Uma oferta tão boa que a pessoa se sente burra dizendo não: resultado claro, prazo, garantia e risco baixo.', ['Ancoragem de preço', 'Funil de prospecção'], ['Ofertas de $100 Milhões']],
+    ['Ancoragem de preço', 'Mostrar uma opção mais cara ao lado da principal para que a principal pareça óbvia (módulo R$ 900 × completo R$ 1.500).', ['Oferta irresistível'], ['Ofertas de $100 Milhões']],
+    ['Renda previsível', 'Saber quantas mensagens viram 1 reunião e quantas reuniões viram 1 cliente. Com os números, você contrata e escala.', ['Funil de prospecção', 'Alavancagem', 'Dois motores'], ['Receita Previsível', 'Leads de $100 Milhões']],
+    ['Funil de prospecção', 'Mensagens → respostas → reuniões → vendas. 15 envios por dia ≈ 4–5 clientes por mês (ajustar com os números reais).', ['Renda previsível'], ['Leads de $100 Milhões', 'Receita Previsível']],
+    ['Gratificação adiada', 'Trocar o prazer pequeno de agora (Instagram, comer fora, acordar tarde) pelo resultado grande depois.', ['Prêmio por marco', 'Procrastinação produtiva'], ['A Psicologia Financeira', 'O Poder do Hábito']],
+    ['Prêmio por marco', 'O desejo vira combustível quando o prêmio só chega depois do marco batido. A casa nova é o prêmio, não o ponto de partida.', ['Gratificação adiada'], ['Hábitos Atômicos']],
+    ['Procrastinação produtiva', 'Organizar e ajustar sistemas parece trabalho, mas evita o risco de ouvir "não" numa venda.', ['Gratificação adiada', 'Identidade de dono'], ['Essencialismo']],
+    ['Dois motores', 'Motor 1: Plassô local (caixa, cases). Motor 2: o sistema vendido para agências do Brasil (o caminho dos milhões).', ['Alavancagem', 'Renda previsível'], ['Campeões Ocultos', 'De Zero a Um']],
+    ['Identidade de dono', 'De "menino que faz vídeo" para dono da agência com sistema de IA. Dono decide, vende e cuida do capital.', ['Alavancagem', 'Procrastinação produtiva'], ['Hábitos Atômicos', 'Geração de Valor', 'Sonho Grande']]
+  ].map(([nome, definicao, ligados, livros]) => ({ id: 'c_' + slug(nome), nome, definicao, ligados: ligados.map(n => 'c_' + slug(n)), livros: livros.map(n => 'lv_' + slug(n)), criado: '2026-12-01' })));
+
+  if (!DB.list(C.dias).length) DB.put(C.dias, {
+    id: '2026-12-01', data: '2026-12-01', numero: 1,
+    avaliacao: { nota: null, texto: 'Primeiro dia, sem avaliação. Mas você já começou antes do sistema: mandou mensagens para os seus contatos e marcou 2 reuniões. É assim que se começa.' },
+    cobrancas: [],
+    frase: 'Cada envio de hoje é um tijolo do apartamento com lava e seca. Comece pela venda.',
+    tarefas: [
+      ['venda', 'Mandar as mensagens do dia (meta: 15) e anotar quantas responderam e viraram reunião'],
+      ['venda', 'Preparar a reunião do pacote de vídeos: preço cheio, permuta no máximo 30%, terminar oferecendo o recorrente'],
+      ['venda', 'Testar o sistema como cliente externo, com limite de 2 horas (anotar só o que impede uma venda)'],
+      ['conteudo', 'Gravar 1 conteúdo do Dashplasso'],
+      ['aprendizado', 'Ler Essencialismo por 25 min e escrever a ficha com 1 decisão: o que vou cortar do meu dia para vender'],
+      ['corpo', 'Caminhar 30 min'], ['corpo', '3 refeições de verdade, com proteína em todas'],
+      ['corpo', 'Marcar consulta para acompanhar a Tirzepatida e fazer a bioimpedância'],
+      ['dinheiro', 'Listar cada dívida (credor, valor, juros) e definir o teto semanal para comer fora']
+    ].map(([area, texto], i) => ({ id: 't' + i, area, texto, feito: false }))
+  });
+
+  // ---------- leitura ----------
+  const dias = () => DB.list(C.dias).slice().sort((a, b) => a.id.localeCompare(b.id));
+  const diaDe = iso => DB.get(C.dias, iso);
+  function diaHoje() {
+    let d = diaDe(hoje());
+    if (!d) {
+      const n = Math.max(1, UI.dias(cfg().inicio, hoje()) + 1);
+      d = { id: hoje(), data: hoje(), numero: n, provisorio: true, avaliacao: null, cobrancas: [], frase: '',
+        tarefas: [['venda', 'Mensagens do dia no CRM (aba Envios de hoje)'], ['conteudo', 'Gravar 1 conteúdo'], ['aprendizado', 'Ler 25 min do livro atual e escrever a ficha'], ['corpo', 'Caminhar 30 min'], ['corpo', '3 refeições com proteína']].map(([area, texto], i) => ({ id: 'p' + i, area, texto, feito: false })) };
+    }
+    return d;
+  }
+  const rel = d => (d && d.relatorio) || null;
+  const hhmm = s => { const m = /^(\d{1,2})[:h]?(\d{2})?/.exec(String(s || '')); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : null; };
+  function essencial(d) {
+    const r = rel(d); if (!r) return false;
+    const ac = hhmm(r.acordou), meta = hhmm(cfg().acordar) + 15;
+    return ac != null && ac <= meta && num(r.caminhada_min) > 0 && (num(r.mensagens) > 0 || num(r.vendas) > 0);
+  }
+  function sequencia() {
+    // um dia ruim mantém; dois seguidos zeram. Conta só dias com relatório até ontem (e hoje, se já preenchido).
+    let s = 0, ruins = 0;
+    const lista = dias().filter(d => d.id <= hoje() && (d.id < hoje() || rel(d)));
+    for (const d of lista) { if (essencial(d)) { s++; ruins = 0; } else { ruins++; if (ruins >= 2) s = 0; } }
+    return s;
+  }
+  const mesAtual = () => hoje().slice(0, 7);
+  const somaMes = campo => dias().filter(d => d.id.startsWith(mesAtual())).reduce((a, d) => a + num(rel(d) && rel(d)[campo]), 0);
+  function pesoAtual() { const c = dias().filter(d => rel(d) && num(rel(d).peso) > 0); return c.length ? num(rel(c[c.length - 1]).peso) : cfg().peso_base; }
+
+  // ---------- cabeçalho ----------
+  function renderHero() {
+    const d = diaHoje();
+    const dt = new Date();
+    $('j-sub').textContent = dt.toLocaleDateString('pt-BR', { weekday: 'long' });
+    $('j-eyebrow').textContent = `Dia ${d.numero || 1} da jornada · ${dt.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
+    const frases = ['o dono<br>que você <i>decidiu</i> ser.', 'quem tenta<br><i>já decidiu.</i>', 'um dia de cada vez,<br><i>sem parar.</i>'];
+    $('j-title').innerHTML = `Marcelo,<br>${frases[(d.numero || 1) % frases.length]}`;
+    $('j-frase').textContent = d.frase || 'O mentor escreve a nota de hoje às 6h30.';
+    $('j-streak').textContent = sequencia();
+  }
+
+  // ---------- HOJE ----------
+  const AREAS = { venda: ['Venda', 'fa-bullseye'], conteudo: ['Conteúdo', 'fa-video'], aprendizado: ['Aprendizado', 'fa-book-open'], corpo: ['Corpo', 'fa-person-walking'], dinheiro: ['Dinheiro', 'fa-piggy-bank'] };
+  function renderTarefas() {
+    const d = diaHoje(), t = d.tarefas || [];
+    const feitas = t.filter(x => x.feito).length;
+    $('t-count').textContent = `${feitas}/${t.length}`;
+    requestAnimationFrame(() => $('t-prog').style.width = (t.length ? feitas / t.length * 100 : 0) + '%');
+    const ordem = Object.keys(AREAS).concat([...new Set(t.map(x => x.area))].filter(a => !AREAS[a]));
+    $('tarefas').innerHTML = (d.provisorio ? `<p class="muted small mt-3">O mentor ainda não escreveu a nota de hoje. Estas são as tarefas-base.</p>` : '') +
+      ordem.filter(a => t.some(x => x.area === a)).map(a => {
+        const [nome, ic] = AREAS[a] || [a, 'fa-circle'];
+        return `<div class="area-t"><i class="fa-solid ${ic}"></i>${esc(nome)}</div>` + t.filter(x => x.area === a).map(x => `
+          <div class="task ${x.feito ? 'done' : ''}" role="checkbox" tabindex="0" aria-checked="${!!x.feito}" data-t="${esc(x.id)}">
+            <span class="bx"><i class="fa-solid fa-check"></i></span><span class="tx">${esc(x.texto)}</span></div>`).join('');
+      }).join('');
+    $('tarefas').querySelectorAll('.task').forEach(el => {
+      const go = () => alternar(el.dataset.t, el);
+      el.onclick = go; el.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(); } };
+    });
+  }
+  function alternar(id, el) {
+    const d = diaHoje(); const x = (d.tarefas || []).find(y => y.id === id); if (!x) return;
+    x.feito = !x.feito; x.feitoEm = x.feito ? new Date().toISOString() : null;
+    delete d.provisorio; DB.put(C.dias, d);
+    if (x.feito && el) confete(el, 14);
+    renderTarefas();
+    if (d.tarefas.every(y => y.feito)) { confete(document.body, 80); App.toast('Dia completo. É isso que constrói a casa nova.', 'ok'); }
+  }
+  function confete(el, n) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = el.getBoundingClientRect(), cx = r.left + Math.min(r.width, 40) / 2, cy = r.top + Math.min(r.height, 40) / 2;
+    const cores = ['#f2a83b', '#ffd58a', '#fff3df', '#ff6d29', '#c98a3a'];
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i'); p.className = 'confete'; p.style.background = cores[i % cores.length];
+      p.style.left = cx + 'px'; p.style.top = cy + 'px'; document.body.appendChild(p);
+      const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * (n > 30 ? 320 : 120);
+      p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px, ${Math.sin(a) * v + 140}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 700, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  function renderMentor() {
+    const d = diaHoje(), a = d.avaliacao;
+    const nota = a && a.nota != null ? num(a.nota) : null, circ = 2 * Math.PI * 40;
+    $('mentor-card').innerHTML = `
+      <div class="eyebrow"><i class="fa-solid fa-user-tie"></i> Avaliação de ontem</div>
+      <div class="row mt-3" style="gap:18px;align-items:flex-start">
+        <div class="nota-ring"><svg width="92" height="92"><circle cx="46" cy="46" r="40" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="7"/><circle cx="46" cy="46" r="40" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${nota == null ? circ : circ * (1 - nota / 10)}" style="transition:stroke-dashoffset 1s"/></svg><b>${nota == null ? '–' : nota}</b></div>
+        <div class="mentor-txt grow">${esc(a && a.texto ? a.texto : 'A avaliação aparece aqui toda manhã, depois que o mentor ler o seu relatório.')}</div>
+      </div>`;
+    const cob = d.cobrancas || [];
+    const atrasadas = DB.list(C.dec).filter(x => x.status !== 'feita' && x.cobrar_em && x.cobrar_em <= hoje());
+    const itens = cob.map(t => ({ t, ic: 'fa-bell' })).concat(atrasadas.filter(x => !cob.some(c => c.includes(x.texto))).map(x => ({ t: x.texto + ` (vence ${UI.quando(x.cobrar_em)})`, ic: 'fa-flag', dec: x.id })));
+    $('cob-count').textContent = itens.length || '';
+    $('cobrancas').innerHTML = itens.length ? itens.map(i => `<div class="item"><div class="icon accent"><i class="fa-solid ${i.ic}"></i></div><div class="grow small">${esc(i.t)}</div>${i.dec ? `<button class="chip-btn" onclick="decFeita('${i.dec}')" aria-label="Marcar como feita"><i class="fa-solid fa-check"></i></button>` : ''}</div>`).join('') : '<p class="muted small">Nada pendente. Continue assim.</p>';
+    const lv = DB.list(C.livros).find(l => l.status === 'lendo');
+    $('lendo-card').innerHTML = lv ? `<div class="row" style="gap:18px;perspective:900px"><div class="book-w" onclick="abrirLivro('${lv.id}')">${livroHTML(lv)}</div><div class="grow"><div class="eyebrow">Lendo agora</div><div class="serif" style="font-size:28px;line-height:1.05;margin-top:6px">${esc(lv.titulo)}</div><div class="muted small mt-1">${esc(lv.autor || '')}</div><button class="btn btn-accent btn-sm mt-3" onclick="novaFicha('${lv.id}')"><i class="fa-solid fa-pen-nib"></i> Escrever ficha</button></div></div>` : '<p class="muted small">Nenhum livro em leitura. Escolha um na Estante.</p>';
+  }
+  function decFeita(id) { const x = DB.get(C.dec, id); if (!x) return; x.status = 'feita'; x.feitaEm = hoje(); DB.put(C.dec, x); App.toast('Compromisso cumprido.', 'ok'); renderAll(); }
+
+  // relatório
+  const REL = [
+    { k: 'acordou', l: 'Acordei às', t: 'time' },
+    { k: 'caminhada_min', l: 'Caminhada (min)', t: 'step', p: 5 },
+    { k: 'treino_forca', l: 'Treino de força', t: 'tog' },
+    { k: 'proteina', l: 'Proteína em todas', t: 'tog' },
+    { k: 'conteudo', l: 'Gravei conteúdo', t: 'tog' },
+    { k: 'aprendizado', l: 'Entreguei a ficha', t: 'tog' },
+    { k: 'mensagens', l: 'Mensagens enviadas', t: 'step', p: 1 },
+    { k: 'respostas', l: 'Respostas', t: 'step', p: 1 },
+    { k: 'reunioes', l: 'Reuniões marcadas', t: 'step', p: 1 },
+    { k: 'vendas', l: 'Vendas fechadas (R$)', t: 'money' },
+    { k: 'gasto_fora', l: 'Comendo fora (R$)', t: 'money' },
+    { k: 'instagram_min', l: 'Instagram (min)', t: 'step', p: 15 },
+    { k: 'peso', l: 'Peso em jejum (kg)', t: 'kg' }
+  ];
+  function renderRelatorio() {
+    const d = diaHoje(), r = rel(d) || {};
+    $('rel-status').textContent = rel(d) ? 'enviado' : 'pendente';
+    $('rel-status').className = 'pill ' + (rel(d) ? 'pill-ok' : 'pill-warn');
+    const campo = f => {
+      const v = r[f.k];
+      if (f.t === 'tog') return `<div class="tog ${v ? 'on' : ''}" data-k="${f.k}" role="switch" tabindex="0" aria-checked="${!!v}"><span class="small">${f.l}</span><span class="sw"></span></div>`;
+      if (f.t === 'step') return `<div class="fld"><label>${f.l}</label><div class="step"><button type="button" data-d="-${f.p}" aria-label="Menos">−</button><input name="${f.k}" inputmode="numeric" value="${esc(v ?? '')}" placeholder="0"><button type="button" data-d="${f.p}" aria-label="Mais">+</button></div></div>`;
+      if (f.t === 'time') return `<div class="fld"><label>${f.l}</label><input class="input" type="time" name="${f.k}" value="${esc(v ?? '')}"></div>`;
+      return `<div class="fld"><label>${f.l}</label><input class="input" name="${f.k}" inputmode="decimal" value="${esc(v ?? '')}" placeholder="${f.t === 'kg' ? (UI.diaSemana(hoje()) === 'seg' ? 'segunda: pesar' : 'só às segundas') : '0'}"></div>`;
+    };
+    $('relatorio').innerHTML = `
+      <div class="rel-grid">${REL.filter(f => f.t !== 'tog').map(campo).join('')}</div>
+      <div class="rel-grid mt-3">${REL.filter(f => f.t === 'tog').map(campo).join('')}</div>
+      <div class="fld mt-4"><label>Nota que eu me dou: <b id="nota-v">${r.nota ?? 5}</b>/10</label><input type="range" min="0" max="10" step="1" class="slider" name="nota" value="${r.nota ?? 5}"></div>
+      <div class="grid g-2 mt-3" style="gap:10px">
+        <div class="fld"><label>O que me travou hoje</label><textarea class="textarea" name="travou" rows="2">${esc(r.travou || '')}</textarea></div>
+        <div class="fld"><label>Uma vitória de hoje</label><textarea class="textarea" name="vitoria" rows="2">${esc(r.vitoria || '')}</textarea></div>
+      </div>
+      <button class="btn btn-accent btn-block btn-lg mt-4" id="rel-salvar"><i class="fa-solid fa-paper-plane"></i> ${rel(d) ? 'Atualizar relatório' : 'Enviar relatório ao mentor'}</button>`;
+    const box = $('relatorio');
+    box.querySelectorAll('.tog').forEach(t => { const f = () => { t.classList.toggle('on'); t.setAttribute('aria-checked', t.classList.contains('on')); }; t.onclick = f; t.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); f(); } }; });
+    box.querySelectorAll('.step button').forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = Math.max(0, num(i.value) + num(b.dataset.d)); });
+    box.querySelector('[name=nota]').oninput = e => $('nota-v').textContent = e.target.value;
+    $('rel-salvar').onclick = () => {
+      const o = UI.formData(box);
+      box.querySelectorAll('.tog').forEach(t => o[t.dataset.k] = t.classList.contains('on'));
+      ['caminhada_min', 'mensagens', 'respostas', 'reunioes', 'instagram_min', 'nota'].forEach(k => o[k] = num(o[k]));
+      ['vendas', 'gasto_fora', 'peso'].forEach(k => o[k] = o[k] === '' ? null : num(o[k]));
+      o.enviadoEm = new Date().toISOString();
+      const dd = diaHoje(); delete dd.provisorio; dd.relatorio = o; DB.put(C.dias, dd);
+      confete($('rel-salvar'), 40);
+      App.toast(essencial(dd) ? 'Relatório enviado. Dia essencial cumprido!' : 'Relatório enviado. Amanhã o mentor avalia.', 'ok');
+      renderAll();
+    };
+  }
+
+  // ---------- PLACAR ----------
+  function renderPlacar() {
+    const c = cfg(), fechado = somaMes('vendas'), peso = pesoAtual();
+    const k = (lbl, val, sub, ic, pct) => `<div class="kpi3d"><i class="fa-solid ${ic} ico"></i><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub}</div>${pct != null ? `<div class="bar mt-3"><span style="width:${Math.max(2, Math.min(100, pct))}%"></span></div>` : ''}</div>`;
+    $('kpis').innerHTML =
+      k('Fechado no mês', brl0(fechado), `meta ${brl0(c.meta_mes)}`, 'fa-sack-dollar', fechado / c.meta_mes * 100) +
+      k('Dívida restante', brl0(c.divida_atual), `de ${brl0(c.divida_inicial)}`, 'fa-link-slash', (c.divida_inicial - c.divida_atual) / c.divida_inicial * 100) +
+      k('Peso', peso.toLocaleString('pt-BR') + ' kg', `meta ≤ ${c.peso_meta} kg · início ${c.peso_inicial} kg`, 'fa-weight-scale', (c.peso_inicial - peso) / (c.peso_inicial - c.peso_meta) * 100) +
+      k('Recorrente', brl0(c.recorrente) + '/mês', 'marco da casa nova: R$ 12 mil', 'fa-arrows-rotate', c.recorrente / 12000 * 100);
+
+    // peso (linha)
+    const pts = [{ x: c.inicio, y: c.peso_base }].concat(dias().filter(d => rel(d) && num(rel(d).peso) > 0).map(d => ({ x: d.id, y: num(rel(d).peso) })));
+    $('peso-pill').textContent = `${(c.peso_inicial - peso).toLocaleString('pt-BR')} kg perdidos no ano`;
+    const W = 600, H = 190, ys = pts.map(p => p.y).concat([c.peso_meta]), mn = Math.min(...ys) - 1, mx = Math.max(...ys) + 1;
+    const X = i => pts.length < 2 ? W / 2 : 30 + i * (W - 60) / (pts.length - 1), Y = v => 14 + (mx - v) / (mx - mn) * (H - 40);
+    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i)},${Y(p.y)}`).join(' ');
+    $('peso-chart').innerHTML = `<svg class="linechart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Peso ao longo do tempo">
+      <defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2a83b" stop-opacity=".35"/><stop offset="1" stop-color="#f2a83b" stop-opacity="0"/></linearGradient></defs>
+      <line x1="0" x2="${W}" y1="${Y(c.peso_meta)}" y2="${Y(c.peso_meta)}" stroke="#8ff3c8" stroke-dasharray="5 6" stroke-width="1.5" opacity=".7"/>
+      <text x="${W - 4}" y="${Y(c.peso_meta) - 6}" fill="#8ff3c8" font-size="12" text-anchor="end">meta ${c.peso_meta} kg</text>
+      ${pts.length > 1 ? `<path d="${path} L${X(pts.length - 1)},${H} L${X(0)},${H} Z" fill="url(#gp)"/><path d="${path}" fill="none" stroke="#f2a83b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+      ${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.y)}" r="5" fill="#0b0806" stroke="#f2a83b" stroke-width="2.5"><title>${UI.diaMes(p.x)}: ${p.y} kg</title></circle>`).join('')}
+      <text x="${X(pts.length - 1)}" y="${Y(pts[pts.length - 1].y) - 12}" fill="#fff" font-size="13" text-anchor="middle">${pts[pts.length - 1].y} kg</text></svg>
+      ${pts.length < 2 ? '<p class="muted small">Pese toda segunda em jejum e lance no relatório: a linha aparece aqui.</p>' : ''}`;
+
+    // funil
+    const f = [['Mensagens', somaMes('mensagens')], ['Respostas', somaMes('respostas')], ['Reuniões', somaMes('reunioes')], ['Vendas', dias().filter(d => d.id.startsWith(mesAtual()) && num(rel(d) && rel(d).vendas) > 0).length]];
+    const fm = Math.max(1, ...f.map(x => x[1]));
+    $('funil-pill').textContent = UI.mesNome(mesAtual());
+    $('funil').innerHTML = f.map(([l, v], i) => `<div class="fr"><span class="muted">${l}</span><div><div class="fb" style="width:${v / fm * 100}%;opacity:${1 - i * .15}"></div></div><b class="num" style="text-align:right">${v}</b></div>`).join('') +
+      `<p class="muted small mt-2">${f[0][1] ? `Taxa de resposta: ${Math.round(f[1][1] / f[0][1] * 100)}% · mensagens por reunião: ${f[2][1] ? Math.round(f[0][1] / f[2][1]) : '–'}` : 'Lance as mensagens no relatório da noite para descobrir os seus números de renda previsível.'}</p>`;
+
+    // heatmap
+    const ult = Array.from({ length: 28 }, (_, i) => UI.addDias(hoje(), i - 27));
+    const H5 = [['Acordou no horário', r => { const a = hhmm(r.acordou); return a != null && a <= hhmm(c.acordar) + 15; }], ['Caminhou', r => num(r.caminhada_min) > 0], ['Treino de força', r => !!r.treino_forca], ['Conteúdo', r => !!r.conteudo], ['Ficha entregue', r => !!r.aprendizado], ['Mensagens', r => num(r.mensagens) > 0]];
+    $('heat').innerHTML = H5.map(([nome, fn]) => `<span>${nome}</span>` + ult.map(iso => { const r = rel(diaDe(iso)); const st = r ? (fn(r) ? 'on' : '') : ''; return `<span class="c ${st}" title="${UI.diaMes(iso)}"></span>`; }).join('')).join('');
+
+    $('base').innerHTML = [['Faturamento recorrente', brl0(c.recorrente) + '/mês'], ['Dívida atual', brl0(c.divida_atual)], ['Meta do mês', brl0(c.meta_mes)], ['Peso (início do ano → hoje → meta)', `${c.peso_inicial} → ${peso} → ${c.peso_meta} kg`], ['Horário de acordar', c.acordar]]
+      .map(([a, b]) => `<div class="item"><div class="grow small muted">${a}</div><b class="num">${b}</b></div>`).join('');
+  }
+  function editarBase() {
+    const c = cfg();
+    const s = UI.sheet({ title: 'Números base', html: `<div class="stack">
+      ${[['recorrente', 'Faturamento recorrente (R$/mês)'], ['divida_atual', 'Dívida atual (R$)'], ['divida_inicial', 'Dívida inicial (R$)'], ['meta_mes', 'Meta do mês (R$)'], ['peso_meta', 'Meta de peso (kg)']].map(([k, l]) => `<label class="fld"><span class="small muted">${l}</span><input class="input" name="${k}" inputmode="decimal" value="${c[k]}"></label>`).join('')}
+      <label class="fld"><span class="small muted">Horário de acordar</span><input class="input" type="time" name="acordar" value="${c.acordar}"></label></div>`,
+      foot: `<button class="btn btn-accent btn-block" id="b-ok">Salvar</button>` });
+    s.$('#b-ok').onclick = () => { const o = UI.formData(s.el); ['recorrente', 'divida_atual', 'divida_inicial', 'meta_mes', 'peso_meta'].forEach(k => o[k] = num(o[k])); DB.setValue(C.cfg, { ...c, ...o }); s.close(); renderAll(); };
+  }
+
+  // ---------- SONHOS ----------
+  function progresso(so) {
+    const c = cfg(), a = so.alvo || {};
+    if (so.conquistado) return 100;
+    if (a.tipo === 'divida') return (c.divida_inicial - c.divida_atual) / Math.max(1, c.divida_inicial) * 100;
+    if (a.tipo === 'recorrente') return c.recorrente / Math.max(1, a.valor) * 100;
+    if (a.tipo === 'peso') return (c.peso_inicial - pesoAtual()) / Math.max(.1, c.peso_inicial - a.valor) * 100;
+    return 0;
+  }
+  function renderSonhos() {
+    const l = DB.list(C.sonhos).slice().sort((a, b) => (a.ordem || 99) - (b.ordem || 99));
+    $('dreams').innerHTML = l.map(so => { const p = Math.max(0, Math.min(100, progresso(so))); return `
+      <div class="dream ${so.img ? 'tem-img' : ''} ${p >= 100 ? 'ok' : ''}" data-id="${esc(so.id)}" tabindex="0" role="button" aria-label="${esc(so.titulo)}">
+        <div class="dream-in">
+          <div class="bg">${so.img ? `<img src="${esc(so.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div>
+          <div class="obj"><i class="fa-solid ${esc(so.icone || 'fa-star')}"></i></div>
+          ${p >= 100 ? '<span class="pill pill-ok badge"><i class="fa-solid fa-trophy"></i> conquistado</span>' : ''}
+          <div class="inf"><h3 class="serif">${esc(so.titulo)}</h3><div class="mc">${esc(so.marco || '')}</div><div class="bar"><span style="width:${Math.max(2, p)}%"></span></div><div class="tiny muted mt-1">${Math.round(p)}% do caminho</div></div>
+        </div></div>`; }).join('') +
+      `<div class="dream novo" tabindex="0" role="button" aria-label="Novo sonho" data-novo="1"><div class="dream-in" style="aspect-ratio:4/5"><div style="text-align:center"><i class="fa-solid fa-plus" style="font-size:28px"></i><div class="small mt-2">Novo sonho</div></div></div></div>`;
+    $('dreams').querySelectorAll('.dream').forEach(el => {
+      const inn = el.querySelector('.dream-in');
+      el.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; inn.style.setProperty('--ry', (x * 18) + 'deg'); inn.style.setProperty('--rx', (-y * 14) + 'deg'); inn.style.setProperty('--sh', (x * 120) + '%'); });
+      el.addEventListener('pointerleave', () => { inn.style.setProperty('--ry', '0deg'); inn.style.setProperty('--rx', '0deg'); inn.style.setProperty('--sh', '-60%'); });
+      const abrir = () => editarSonho(el.dataset.novo ? null : el.dataset.id);
+      el.onclick = abrir; el.onkeydown = e => { if (e.key === 'Enter') abrir(); };
+    });
+  }
+  function editarSonho(id) {
+    const so = id ? { ...DB.get(C.sonhos, id) } : { id: App.uid('so_'), ordem: 50, titulo: '', icone: 'fa-star', marco: '', alvo: { tipo: 'livre', valor: 0 } };
+    const ICONES = ['fa-house-chimney', 'fa-building', 'fa-car', 'fa-car-side', 'fa-plane-departure', 'fa-shirt', 'fa-sink', 'fa-spray-can-sparkles', 'fa-dumbbell', 'fa-gem', 'fa-watch', 'fa-gift', 'fa-utensils', 'fa-umbrella-beach', 'fa-star', 'fa-heart'];
+    const s = UI.sheet({ title: id ? 'Sonho' : 'Novo sonho', html: `<div class="stack">
+      <label class="fld"><span class="small muted">Nome</span><input class="input" name="titulo" value="${esc(so.titulo)}" placeholder="Ex.: Relógio dos sonhos"></label>
+      <label class="fld"><span class="small muted">Foto (link de imagem, ex.: do Pinterest)</span><input class="input" name="img" value="${esc(so.img || '')}" placeholder="https://i.pinimg.com/..."></label>
+      <label class="fld"><span class="small muted">Marco que libera o prêmio</span><input class="input" name="marco" value="${esc(so.marco || '')}"></label>
+      <div class="grid g-2" style="gap:10px">
+        <label class="fld"><span class="small muted">Medir por</span><select class="select" name="tipo">${[['livre', 'Manual'], ['recorrente', 'Recorrente (R$/mês)'], ['divida', 'Dívida zerada'], ['peso', 'Peso (kg)']].map(([v, l]) => `<option value="${v}" ${so.alvo && so.alvo.tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="fld"><span class="small muted">Alvo</span><input class="input" name="valor" inputmode="decimal" value="${so.alvo ? so.alvo.valor : ''}"></label>
+      </div>
+      <div class="fld"><span class="small muted">Ícone 3D</span><div class="row" style="flex-wrap:wrap;gap:8px" id="ics">${ICONES.map(ic => `<button type="button" class="chip-btn ${so.icone === ic ? 'accent' : ''}" data-ic="${ic}" aria-label="${ic}"><i class="fa-solid ${ic}"></i></button>`).join('')}</div></div>
+      <label class="check"><input type="checkbox" name="conquistado" ${so.conquistado ? 'checked' : ''}> Já conquistei</label></div>`,
+      foot: `${id ? '<button class="btn btn-ghost" id="b-del"><i class="fa-solid fa-trash"></i></button>' : ''}<button class="btn btn-accent grow" id="b-ok">Salvar</button>` });
+    let icone = so.icone;
+    s.$$('[data-ic]').forEach(b => b.onclick = () => { icone = b.dataset.ic; s.$$('[data-ic]').forEach(x => x.classList.toggle('accent', x === b)); });
+    s.$('#b-ok').onclick = () => { const o = UI.formData(s.el); if (!o.titulo.trim()) return App.toast('Dê um nome ao sonho.', 'warn'); DB.put(C.sonhos, { ...so, titulo: o.titulo.trim(), img: o.img.trim() || null, marco: o.marco, icone, conquistado: o.conquistado, alvo: { tipo: o.tipo, valor: num(o.valor) } }); s.close(); renderSonhos(); };
+    if (id) s.$('#b-del').onclick = () => { if (confirm('Apagar este sonho?')) { DB.remove(C.sonhos, id); s.close(); renderSonhos(); } };
+  }
+
+  // ---------- ESTANTE ----------
+  const corDe = t => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) % 360; return [`hsl(${h} 45% 32%)`, `hsl(${(h + 30) % 360} 50% 12%)`]; };
+  function livroHTML(l, big) {
+    const [c1, c2] = corDe(l.titulo);
+    const capa = l.capa ? `<img src="${esc(l.capa)}" alt="Capa de ${esc(l.titulo)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+    return `<div class="book ${big ? 'big' : ''}"><div class="bk"></div><div class="sp"></div><div class="pg"></div><div class="fr"><div class="gen" style="--c1:${c1};--c2:${c2}"><b>${esc(l.titulo)}</b><small>${esc(l.autor || '')}</small></div>${capa}</div></div><span class="shadow-floor"></span>`;
+  }
+  // capas: Open Library (gratuita). Busca uma vez por livro e guarda o link.
+  const buscando = new Set();
+  async function buscarCapa(l) {
+    if (l.capa || l.semCapa || buscando.has(l.id)) return; buscando.add(l.id);
+    try {
+      const q = encodeURIComponent(l.busca || (l.titulo + ' ' + (l.autor || '')));
+      const r = await fetch(`https://openlibrary.org/search.json?q=${q}&limit=5&fields=cover_i`);
+      const j = await r.json(); const doc = (j.docs || []).find(d => d.cover_i);
+      const atual = DB.get(C.livros, l.id); if (!atual) return;
+      if (doc) atual.capa = `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`; else atual.semCapa = true;
+      DB.put(C.livros, atual); renderEstante(); renderMentor();
+    } catch (e) { /* sem internet: fica a capa gerada */ }
+  }
+  function renderEstante() {
+    const l = DB.list(C.livros);
+    const prat = (id, lista, big) => { $(id).innerHTML = lista.length ? lista.map(x => `<div class="book-w" tabindex="0" role="button" data-l="${esc(x.id)}" aria-label="${esc(x.titulo)}">${livroHTML(x, big)}<div class="cap">${esc(x.titulo)}${x.fichas ? '' : ''}${nFichas(x.id) ? `<div><span class="pill pill-accent">${nFichas(x.id)} ficha${nFichas(x.id) > 1 ? 's' : ''}</span></div>` : ''}</div></div>`).join('') : '<p class="muted small" style="align-self:center">Vazio.</p>'; };
+    const ord = (a, b) => (a.ordem || 0) - (b.ordem || 0);
+    const lendo = l.filter(x => x.status === 'lendo').sort(ord), fila = l.filter(x => x.status === 'fila').sort(ord), lidos = l.filter(x => x.status === 'lido').sort((a, b) => String(b.fim || '').localeCompare(String(a.fim || '')));
+    prat('sh-lendo', lendo, true); prat('sh-fila', fila); prat('sh-lidos', lidos);
+    $('fila-count').textContent = fila.length; $('lidos-count').textContent = lidos.length;
+    document.querySelectorAll('[data-l]').forEach(el => { el.onclick = () => abrirLivro(el.dataset.l); el.onkeydown = e => { if (e.key === 'Enter') abrirLivro(el.dataset.l); }; });
+    l.forEach(buscarCapa);
+    renderDecisoes();
+  }
+  const nFichas = id => DB.list(C.fichas).filter(f => f.livroId === id).length;
+  function abrirLivro(id) {
+    const l = DB.get(C.livros, id); if (!l) return;
+    const fichas = DB.list(C.fichas).filter(f => f.livroId === id).sort((a, b) => b.data.localeCompare(a.data));
+    const s = UI.sheet({ title: esc(l.titulo), wide: true, html: `
+      <div class="row" style="gap:22px;align-items:flex-start;flex-wrap:wrap;perspective:1000px">
+        <div class="book-w" style="margin:6px 10px 16px">${livroHTML(l, true)}</div>
+        <div class="grow" style="min-width:220px">
+          <div class="muted">${esc(l.autor || '')}</div>
+          <div class="seg mt-3" id="st">${[['fila', 'Na fila'], ['lendo', 'Lendo'], ['lido', 'Lido']].map(([v, t]) => `<button data-v="${v}" class="${l.status === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+          <label class="fld mt-3"><span class="small muted">Capa (link de imagem, opcional)</span><input class="input" id="capa" value="${esc(l.capa || '')}" placeholder="https://..."></label>
+          <button class="btn btn-accent mt-3" id="b-ficha"><i class="fa-solid fa-pen-nib"></i> Nova ficha</button>
+        </div>
+      </div>
+      <h3 class="h2 mt-4">Fichas</h3>
+      <div class="list mt-2">${fichas.length ? fichas.map(f => `<div class="card card-tight"><div class="row-between"><b>${esc(f.titulo || 'Ficha')}</b><span class="pill ${f.avaliado ? 'pill-ok' : 'pill-warn'}">${f.avaliado ? 'avaliada' : 'aguardando mentor'}</span></div><div class="tiny muted mt-1">${UI.dataBR(f.data)}</div><p class="small mt-2" style="white-space:pre-line">${esc(f.resumo || '')}</p>${f.decisao ? `<p class="small"><b style="color:var(--accent)">Decisão:</b> ${esc(f.decisao)}${f.prazo ? ` (até ${UI.dataBR(f.prazo)})` : ''}</p>` : ''}${f.avaliacao ? `<p class="small muted" style="white-space:pre-line;border-left:2px solid var(--accent);padding-left:10px">${esc(f.avaliacao)}</p>` : ''}</div>`).join('') : '<p class="muted small">Nenhuma ficha ainda.</p>'}</div>`,
+      foot: `<button class="btn btn-ghost" id="b-del"><i class="fa-solid fa-trash"></i></button><button class="btn btn-white grow" id="b-ok">Salvar</button>` });
+    let st = l.status;
+    s.$$('#st button').forEach(b => b.onclick = () => { st = b.dataset.v; s.$$('#st button').forEach(x => x.classList.toggle('on', x === b)); });
+    s.$('#b-ficha').onclick = () => { s.close(); novaFicha(id); };
+    s.$('#b-ok').onclick = () => {
+      const a = DB.get(C.livros, id), capa = s.$('#capa').value.trim();
+      if (st === 'lendo' && a.status !== 'lendo') a.inicio = hoje();
+      if (st === 'lido' && a.status !== 'lido') { a.fim = hoje(); confete(document.body, 60); App.toast('Mais um livro na estante dos lidos!', 'ok'); }
+      a.status = st; if (capa !== (a.capa || '')) { a.capa = capa || null; a.semCapa = !capa; }
+      DB.put(C.livros, a); s.close(); renderAll();
+    };
+    s.$('#b-del').onclick = () => { if (confirm('Tirar este livro da estante?')) { DB.remove(C.livros, id); s.close(); renderAll(); } };
+  }
+  function novoLivro() {
+    const s = UI.sheet({ title: 'Novo livro', html: `<div class="stack">
+      <label class="fld"><span class="small muted">Título</span><input class="input" name="titulo" required></label>
+      <label class="fld"><span class="small muted">Autor</span><input class="input" name="autor"></label>
+      <label class="fld"><span class="small muted">Situação</span><select class="select" name="status"><option value="fila">Na fila</option><option value="lendo">Lendo agora</option><option value="lido">Já li</option></select></label>
+      <p class="tiny muted">A capa é buscada sozinha na Open Library. Se não achar, cole um link depois.</p></div>`,
+      foot: `<button class="btn btn-accent btn-block" id="b-ok">Colocar na estante</button>` });
+    s.$('#b-ok').onclick = () => { const o = UI.formData(s.el); if (!o.titulo.trim()) return; const max = Math.max(0, ...DB.list(C.livros).map(x => x.ordem || 0)); DB.put(C.livros, { id: App.uid('lv_'), titulo: o.titulo.trim(), autor: o.autor.trim(), status: o.status, ordem: max + 1, inicio: o.status === 'lendo' ? hoje() : null, fim: o.status === 'lido' ? hoje() : null, capa: null }); s.close(); renderAll(); };
+  }
+  function novaFicha(livroId) {
+    const l = DB.get(C.livros, livroId);
+    const s = UI.sheet({ title: 'Ficha de aprendizado', wide: true, html: `<div class="stack">
+      <div class="muted small">${l ? esc(l.titulo) : ''}</div>
+      <label class="fld"><span class="small muted">Título (capítulo, episódio, aula)</span><input class="input" name="titulo" placeholder="Ex.: Cap. 2 — Escolha"></label>
+      <label class="fld"><span class="small muted">Resumo com as suas palavras (até 10 linhas)</span><textarea class="textarea" name="resumo" rows="5"></textarea></label>
+      <label class="fld"><span class="small muted">Ideias-chave (uma por linha; o mentor liga cada uma ao seu mapa de conceitos)</span><textarea class="textarea" name="ideias" rows="3"></textarea></label>
+      <label class="fld"><span class="small muted">Frase que ficou</span><input class="input" name="frase"></label>
+      <div class="grid g-2" style="gap:10px">
+        <label class="fld"><span class="small muted">🎯 Decisão: o que vou fazer</span><input class="input" name="decisao" placeholder="Ação concreta"></label>
+        <label class="fld"><span class="small muted">Até quando</span><input class="input" type="date" name="prazo" value="${UI.addDias(hoje(), 3)}"></label>
+      </div></div>`,
+      foot: `<button class="btn btn-accent btn-block" id="b-ok"><i class="fa-solid fa-paper-plane"></i> Enviar ao mentor</button>` });
+    s.$('#b-ok').onclick = () => {
+      const o = UI.formData(s.el); if (!o.resumo.trim()) return App.toast('Escreva o resumo.', 'warn');
+      const f = { id: App.uid('fi_'), livroId, fonte: l ? l.titulo : '', autor: l ? l.autor : '', data: hoje(), titulo: o.titulo, resumo: o.resumo, ideias: o.ideias.split('\n').map(x => x.trim()).filter(Boolean), frase: o.frase, decisao: o.decisao, prazo: o.prazo || null, avaliado: false };
+      const txt = normTxt([o.titulo, o.resumo, o.ideias, o.frase, o.decisao].join(' '));
+      f.conceitos = DB.list(C.conc).filter(c => txt.includes(normTxt(c.nome))).map(c => c.id);
+      DB.put(C.fichas, f);
+      if (o.decisao.trim()) DB.put(C.dec, { id: App.uid('de_'), data: hoje(), texto: o.decisao.trim(), origem: l ? l.titulo : 'Ficha', cobrar_em: o.prazo || null, status: 'aberta', fichaId: f.id });
+      const d = diaHoje(); const t = (d.tarefas || []).find(x => x.area === 'aprendizado' && !x.feito); if (t) { t.feito = true; t.feitoEm = new Date().toISOString(); delete d.provisorio; DB.put(C.dias, d); }
+      s.close(); confete(document.body, 50); App.toast('Ficha enviada. O mentor avalia amanhã cedo.', 'ok'); renderAll();
+    };
+  }
+  function renderDecisoes() {
+    const l = DB.list(C.dec).slice().sort((a, b) => (a.status === 'feita') - (b.status === 'feita') || String(a.cobrar_em || '9').localeCompare(String(b.cobrar_em || '9')));
+    $('decisoes').innerHTML = l.length ? l.map(x => { const atras = x.status !== 'feita' && x.cobrar_em && x.cobrar_em < hoje(); return `
+      <div class="dec"><button class="chip-btn ${x.status === 'feita' ? 'accent' : ''}" onclick="alternarDec('${x.id}')" aria-label="Marcar"><i class="fa-solid fa-check"></i></button>
+        <div class="grow"><div class="small" style="${x.status === 'feita' ? 'text-decoration:line-through;color:var(--ink-3)' : ''}">${esc(x.texto)}</div><div class="tiny muted mt-1">${esc(x.origem || '')}${x.cobrar_em ? ` · cobrar ${UI.quando(x.cobrar_em)}` : ''}</div></div>
+        ${atras ? '<span class="pill pill-danger">atrasada</span>' : x.status === 'feita' ? '<span class="pill pill-ok">feita</span>' : ''}</div>`; }).join('') : '<p class="muted small">Nenhuma decisão ainda.</p>';
+  }
+  function alternarDec(id) { const x = DB.get(C.dec, id); if (!x) return; x.status = x.status === 'feita' ? 'aberta' : 'feita'; x.feitaEm = x.status === 'feita' ? hoje() : null; DB.put(C.dec, x); renderAll(); }
+  function novaDecisao() {
+    const s = UI.sheet({ title: 'Nova decisão', html: `<div class="stack"><label class="fld"><span class="small muted">O que você vai fazer</span><input class="input" name="texto"></label><label class="fld"><span class="small muted">Cobrar em</span><input class="input" type="date" name="cobrar_em" value="${UI.addDias(hoje(), 3)}"></label></div>`, foot: `<button class="btn btn-accent btn-block" id="b-ok">Salvar</button>` });
+    s.$('#b-ok').onclick = () => { const o = UI.formData(s.el); if (!o.texto.trim()) return; DB.put(C.dec, { id: App.uid('de_'), data: hoje(), texto: o.texto.trim(), origem: 'Eu', cobrar_em: o.cobrar_em || null, status: 'aberta' }); s.close(); renderAll(); };
+  }
+
+
+  // ---------- CÉREBRO: grafo de força (canvas), no estilo da visão de gráfico do Obsidian ----------
+  const TIPOS = { conceito: { cor: '#f2a83b', nome: 'Conceitos' }, livro: { cor: '#4ea1ff', nome: 'Livros' }, ficha: { cor: '#c77dff', nome: 'Fichas' }, decisao: { cor: '#3ee6a0', nome: 'Decisões' }, sonho: { cor: '#ff6d8a', nome: 'Sonhos' } };
+  const G = { nodes: [], links: [], byId: new Map(), cam: { x: 0, y: 0, k: 1 }, alpha: 1, sel: null, hover: null, off: new Set(), busca: '', iniciado: false, raf: 0 };
+  const normTxt = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function montarGrafo() {
+    const ant = G.byId; const nodes = [], links = [], byId = new Map();
+    const add = (id, tipo, label, extra) => { if (byId.has(id)) return; const o = ant.get(id); const n = { id, tipo, label, x: o ? o.x : (Math.random() - .5) * 400, y: o ? o.y : (Math.random() - .5) * 400, vx: 0, vy: 0, deg: 0, ...extra }; nodes.push(n); byId.set(id, n); };
+    const ligar = (a, b) => { if (a !== b && byId.has(a) && byId.has(b) && !links.some(l => (l.s === a && l.t === b) || (l.s === b && l.t === a))) links.push({ s: a, t: b }); };
+    DB.list(C.conc).forEach(c => add(c.id, 'conceito', c.nome, { ref: c }));
+    DB.list(C.livros).forEach(l => add(l.id, 'livro', l.titulo, { ref: l }));
+    DB.list(C.fichas).forEach(f => add(f.id, 'ficha', f.titulo || ('Ficha · ' + (f.fonte || '')), { ref: f }));
+    DB.list(C.dec).forEach(d => add(d.id, 'decisao', d.texto, { ref: d }));
+    DB.list(C.sonhos).forEach(so => add(so.id, 'sonho', so.titulo, { ref: so }));
+    DB.list(C.conc).forEach(c => { (c.ligados || []).forEach(x => ligar(c.id, x)); (c.livros || []).forEach(x => ligar(c.id, x)); });
+    DB.list(C.fichas).forEach(f => { ligar(f.id, f.livroId); (f.conceitos || []).forEach(x => ligar(f.id, x)); });
+    DB.list(C.dec).forEach(d => { if (d.fichaId) ligar(d.id, d.fichaId); (d.conceitos || []).forEach(x => ligar(d.id, x)); });
+    // sonhos ligam aos conceitos que levam até eles
+    const ponte = { recorrente: ['c_renda-previsivel', 'c_dois-motores'], divida: ['c_gratificacao-adiada'], peso: ['c_premio-por-marco'] };
+    DB.list(C.sonhos).forEach(so => (ponte[(so.alvo || {}).tipo] || ['c_premio-por-marco']).forEach(x => ligar(so.id, x)));
+    links.forEach(l => { byId.get(l.s).deg++; byId.get(l.t).deg++; });
+    nodes.forEach(n => n.r = (n.tipo === 'conceito' ? 5 : n.tipo === 'livro' ? 4.2 : 3.2) + Math.sqrt(n.deg) * 2.1);
+    Object.assign(G, { nodes, links, byId }); G.alpha = Math.max(G.alpha, .8);
+    $('brain-stat').textContent = `${nodes.length} pontos · ${links.length} ligações`;
+  }
+  function passo() {
+    const N = G.nodes, a = G.alpha; if (a < .004) return false;
+    for (let i = 0; i < N.length; i++) { const p = N[i]; for (let j = i + 1; j < N.length; j++) { const q = N[j]; let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy || .01; if (d2 > 360000) continue; const f = 2600 * a / d2, d = Math.sqrt(d2); dx /= d; dy /= d; p.vx -= dx * f; p.vy -= dy * f; q.vx += dx * f; q.vy += dy * f; } }
+    G.links.forEach(l => { const p = G.byId.get(l.s), q = G.byId.get(l.t); const dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1, alvo = 80 + (p.r + q.r) * 3, f = (d - alvo) / d * .06 * a; p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f; });
+    N.forEach(n => { n.vx -= n.x * .003 * a; n.vy -= n.y * .003 * a; if (n === G.drag) { n.vx = n.vy = 0; return; } n.vx *= .82; n.vy *= .82; n.x += n.vx; n.y += n.vy; });
+    G.alpha *= .992; return true;
+  }
+  function vizinhos(id) { const s = new Set([id]); G.links.forEach(l => { if (l.s === id) s.add(l.t); if (l.t === id) s.add(l.s); }); return s; }
+  function desenhar() {
+    const cv = $('brain-cv'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const { x: cx, y: cy, k } = G.cam; ctx.translate(W / 2 + cx, H / 2 + cy); ctx.scale(k, k);
+    const foco = G.hover || G.sel, viz = foco ? vizinhos(foco.id) : null, b = normTxt(G.busca);
+    const vis = n => !G.off.has(n.tipo);
+    ctx.lineWidth = 1 / k;
+    G.links.forEach(l => { const p = G.byId.get(l.s), q = G.byId.get(l.t); if (!vis(p) || !vis(q)) return; const on = viz && viz.has(p.id) && viz.has(q.id) && (p === foco || q === foco); ctx.strokeStyle = on ? 'rgba(242,168,59,.75)' : viz ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.16)'; ctx.lineWidth = (on ? 1.6 : 1) / k; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); });
+    G.nodes.forEach(n => {
+      if (!vis(n)) return;
+      const cor = TIPOS[n.tipo].cor, apagado = (viz && !viz.has(n.id)) || (b && !normTxt(n.label).includes(b));
+      ctx.globalAlpha = apagado ? .15 : 1;
+      if (!apagado) { ctx.shadowColor = cor; ctx.shadowBlur = n === foco ? 24 : 10; }
+      ctx.fillStyle = cor; ctx.beginPath(); ctx.arc(n.x, n.y, n.r * (n === foco ? 1.35 : 1), 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      const mostra = n === foco || (viz && viz.has(n.id)) || (b && !apagado) || k > 1.4 || (n.tipo === 'conceito' && k > .35);
+      if (mostra && !apagado) { const fs = 12 / k; ctx.font = `${n === foco ? 600 : 400} ${fs}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = n === foco ? '#fff' : 'rgba(255,255,255,.78)'; const t = n.label.length > 34 ? n.label.slice(0, 32) + '…' : n.label; ctx.fillText(t, n.x, n.y + n.r + fs + 2); }
+      ctx.globalAlpha = 1;
+    });
+  }
+  function loop() { const mexeu = passo(); if (!mexeu && !G.camTocada && !G.ajustado) { enquadrar(); G.ajustado = true; } desenhar(); G.raf = requestAnimationFrame(loop); }
+  function telaParaMundo(px, py) { const cv = $('brain-cv'), r = cv.getBoundingClientRect(); return { x: (px - r.left - r.width / 2 - G.cam.x) / G.cam.k, y: (py - r.top - r.height / 2 - G.cam.y) / G.cam.k }; }
+  function noEm(px, py) { const m = telaParaMundo(px, py); let best = null, bd = Infinity; G.nodes.forEach(n => { if (G.off.has(n.tipo)) return; const d = Math.hypot(n.x - m.x, n.y - m.y); if (d < Math.max(n.r + 6 / G.cam.k, 10 / G.cam.k) && d < bd) { bd = d; best = n; } }); return best; }
+  function zoomEm(f, px, py) { const cv = $('brain-cv'), r = cv.getBoundingClientRect(); px = px ?? r.left + r.width / 2; py = py ?? r.top + r.height / 2; const m = telaParaMundo(px, py), k = Math.min(5, Math.max(.2, G.cam.k * f)); G.cam.k = k; G.cam.x = px - r.left - r.width / 2 - m.x * k; G.cam.y = py - r.top - r.height / 2 - m.y * k; }
+  function enquadrar() {
+    const cv = $('brain-cv'), N = G.nodes.filter(n => !G.off.has(n.tipo)); if (!N.length) return;
+    const xs = N.map(n => n.x), ys = N.map(n => n.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.min(2.2, Math.max(.25, Math.min(cv.clientWidth / (x1 - x0 + 120), cv.clientHeight / (y1 - y0 + 120))));
+    G.cam = { k, x: -(x0 + x1) / 2 * k, y: -(y0 + y1) / 2 * k };
+  }
+  function iniciarCerebro() {
+    montarGrafo();
+    if (G.iniciado) { G.alpha = Math.max(G.alpha, .3); if (!G.raf) loop(); return; }
+    G.iniciado = true;
+    for (let i = 0; i < 400; i++) passo();
+    enquadrar();
+    $('brain-hud').innerHTML = Object.entries(TIPOS).map(([t, v]) => `<span class="lg" data-t="${t}"><i style="background:${v.cor};box-shadow:0 0 8px ${v.cor}"></i>${v.nome}</span>`).join('') + `<input class="busca" id="brain-busca" placeholder="Buscar no cérebro…" aria-label="Buscar no cérebro">`;
+    $('brain-hud').querySelectorAll('.lg').forEach(el => el.onclick = () => { const t = el.dataset.t; G.off.has(t) ? G.off.delete(t) : G.off.add(t); el.classList.toggle('off', G.off.has(t)); });
+    $('brain-busca').oninput = e => G.busca = e.target.value;
+    const cv = $('brain-cv'), pts = new Map(); let pinch = null, moveu = false, pan = null;
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moveu = false;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: G.cam.k }; G.drag = null; pan = null; return; }
+      const n = noEm(e.clientX, e.clientY);
+      if (n) { G.drag = n; G.alpha = Math.max(G.alpha, .35); } else { pan = { x: e.clientX - G.cam.x, y: e.clientY - G.cam.y }; G.camTocada = true; }
+      cv.classList.add('arrastando');
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) { const n = noEm(e.clientX, e.clientY); G.hover = n; cv.style.cursor = n ? 'pointer' : 'grab'; return; }
+      const prev = pts.get(e.pointerId); if (Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 3) moveu = true;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomEm((pinch.k * d / pinch.d) / G.cam.k, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+      if (G.drag && moveu) { const m = telaParaMundo(e.clientX, e.clientY); G.drag.x = m.x; G.drag.y = m.y; G.alpha = Math.max(G.alpha, .25); }
+      else if (pan) { G.cam.x = e.clientX - pan.x; G.cam.y = e.clientY - pan.y; }
+    });
+    const fim = e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+      if (!moveu && !pinch) { const n = noEm(e.clientX, e.clientY); G.sel = n; detalheNo(n); }
+      G.drag = null; pan = null; cv.classList.remove('arrastando');
+    };
+    cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
+    cv.addEventListener('pointerleave', () => { if (!pts.size) G.hover = null; });
+    cv.addEventListener('wheel', e => { e.preventDefault(); G.camTocada = true; zoomEm(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
+    $('z-mais').onclick = () => zoomEm(1.3); $('z-menos').onclick = () => zoomEm(1 / 1.3);
+    $('z-centro').onclick = enquadrar;
+    loop();
+  }
+  function detalheNo(n) {
+    const box = $('no-det');
+    if (!n) { box.style.removeProperty('--cor'); box.classList.remove('no-det'); box.innerHTML = '<p class="muted small">Toque num ponto do mapa para ver o que ele é e com o que se liga.</p>'; return; }
+    const r = n.ref || {}, t = TIPOS[n.tipo];
+    const viz = [...vizinhos(n.id)].filter(id => id !== n.id).map(id => G.byId.get(id));
+    let corpo = '';
+    if (n.tipo === 'conceito') corpo = `<p class="mt-2" style="white-space:pre-line">${esc(r.definicao || '')}</p>`;
+    if (n.tipo === 'livro') corpo = `<p class="muted small mt-1">${esc(r.autor || '')} · ${({ lendo: 'lendo agora', fila: 'na fila', lido: 'lido' })[r.status] || ''}</p><button class="btn btn-ghost btn-sm mt-2" onclick="abrirLivro('${r.id}')">Abrir livro</button>`;
+    if (n.tipo === 'ficha') corpo = `<p class="small mt-2" style="white-space:pre-line">${esc(r.resumo || '')}</p>${r.decisao ? `<p class="small"><b style="color:var(--accent)">Decisão:</b> ${esc(r.decisao)}</p>` : ''}`;
+    if (n.tipo === 'decisao') corpo = `<p class="small muted mt-1">${r.status === 'feita' ? 'feita' : r.cobrar_em ? 'cobrar ' + UI.quando(r.cobrar_em) : 'aberta'}</p>`;
+    if (n.tipo === 'sonho') corpo = `<p class="small muted mt-1">${esc(r.marco || '')}</p>`;
+    box.classList.add('no-det'); box.style.setProperty('--cor', t.cor);
+    box.innerHTML = `<div class="eyebrow" style="color:${t.cor}">${t.nome.replace(/s$/, '').replace('õe', 'ão')}</div><div class="serif" style="font-size:30px;line-height:1.05;margin-top:6px">${esc(n.label)}</div>${corpo}
+      <div class="area-t" style="margin-top:18px"><i class="fa-solid fa-diagram-project"></i>${viz.length} ligaç${viz.length === 1 ? 'ão' : 'ões'}</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${viz.map(v => `<button class="pill" style="cursor:pointer;border-color:${TIPOS[v.tipo].cor}55" data-v="${esc(v.id)}"><span class="dot" style="background:${TIPOS[v.tipo].cor}"></span> ${esc(v.label.length > 40 ? v.label.slice(0, 38) + '…' : v.label)}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const m = G.byId.get(b.dataset.v); G.sel = m; detalheNo(m); const cv = $('brain-cv'); G.cam.x = -m.x * G.cam.k; G.cam.y = -m.y * G.cam.k; });
+  }
+  function novoConceito() {
+    const nome = $('nc-nome').value.trim(); if (!nome) return App.toast('Dê um nome ao conceito.', 'warn');
+    const id = 'c_' + slug(nome); if (DB.get(C.conc, id)) return App.toast('Esse conceito já está no cérebro.', 'warn');
+    const def = $('nc-def').value.trim();
+    // liga sozinho aos conceitos citados na definição
+    const ligados = DB.list(C.conc).filter(c => normTxt(def).includes(normTxt(c.nome))).map(c => c.id);
+    DB.put(C.conc, { id, nome, definicao: def, ligados, livros: [], criado: hoje() });
+    $('nc-nome').value = ''; $('nc-def').value = '';
+    montarGrafo(); const n = G.byId.get(id); G.sel = n; detalheNo(n); App.toast('Novo conceito no cérebro.', 'ok');
+  }
+
+  // ---------- abas ----------
+  const TAB_KEY = 'jornada_aba';
+  function aba(t) {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
+    try { sessionStorage.setItem(TAB_KEY, t); } catch (e) {}
+    if (t === 'cerebro') requestAnimationFrame(iniciarCerebro); else if (G.raf) { cancelAnimationFrame(G.raf); G.raf = 0; }
+  }
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => aba(b.dataset.tab));
+
+  function renderAll() { if (G.iniciado) montarGrafo(); renderHero(); renderTarefas(); renderMentor(); renderRelatorio(); renderPlacar(); renderSonhos(); renderEstante(); }
+  Object.assign(window, { novoConceito, editarBase, decFeita, abrirLivro, novaFicha, novoLivro, novaDecisao, alternarDec });
+  renderAll();
+  aba((() => { try { return sessionStorage.getItem(TAB_KEY) || 'hoje'; } catch (e) { return 'hoje'; } })());
+
+  // o mentor (Jarvis no Mac) grava a nota do dia no banco: ao voltar para a aba, busca de novo
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && await DB.reload(Object.values(C))) renderAll(); });
+</script>
+</body>
+</html>
