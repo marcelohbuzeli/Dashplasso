@@ -92,6 +92,8 @@
 <script src="assets/ui.js?v=17"></script>
 <script src="assets/integracao.js?v=11"></script>
 <script src="assets/briefing.js?v=2"></script>
+<script src="assets/roteiro-docx.js?v=2"></script>
+<script src="assets/contrato.js?v=5"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'crm' });
   const { esc, T } = UI;
@@ -235,6 +237,7 @@
     Integracao.abrirConversao({ ...l, valor: l.valor || valorDe(l.product), notas: l.notas }, r => {
       const atual = DB.get('crm', l.id) || l; hist(atual, 'Fechou contrato');
       DB.put('crm_ganhos', { ...atual, col: 'ganho', ganhoEm: agoraISO(), clienteId: r.client.id }); DB.remove('crm', l.id); render();
+      Contrato.abrir(r.client.id); // lead virou cliente: já abre o contrato com os dados do cadastro
     });
   }
   function perdido(l) {

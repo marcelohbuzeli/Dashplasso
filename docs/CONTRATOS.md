@@ -1,6 +1,8 @@
 # Contratos de clientes
 
-**Onde:** Empresa › Clientes › abrir o cliente › **Gerar contrato**.
+**Onde:** Empresa › Clientes › abrir o cliente › **Gerar contrato** (no topo da ficha).
+
+O formulário também abre sozinho quando um lead vira cliente no CRM ("Fechou contrato") e quando você cadastra um cliente novo.
 
 1. Escolha **Pessoa física** ou **Empresa (CNPJ)**.
 2. Preencha os dados do cliente e os da proposta aprovada. O valor, o 1º vencimento, o prazo e a quantidade de conteúdos já vêm do cadastro do cliente.
