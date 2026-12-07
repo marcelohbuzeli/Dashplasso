@@ -34,6 +34,13 @@
   .ccard-s { font-size: 10.5px; color: rgba(255,255,255,.55); margin-top: 3px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
   .ccard-s .pill { font-size: 10px; padding: 1px 6px; }
   .ccal-lbl { display: none; }
+  /* arrastar card para outro dia */
+  .ccard[data-mover] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+  .ccard.arrastado { opacity: .35; }
+  .ccal-day.drop { outline: 2px dashed var(--accent); outline-offset: 2px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  body.arrastando, body.arrastando * { cursor: grabbing !important; }
+  .arraste-fantasma { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; max-width: 220px; padding: 8px 12px; border-radius: 12px;
+    background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
   @media (max-width: 767px) {
     .ccal-head { display: none; }
     .ccal-grid { display: flex; flex-direction: column; }
@@ -132,7 +139,7 @@
 
   function abrirCliente(id) {
     const c = DB.get('clients', id); if (!c) return;
-    const ts = conteudosDe(c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    let ts = conteudosDe(c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const doMes = ts.filter(t => (t.date || '').startsWith(mes));
     const recs = recebimentosDe(c);
     const temContrato = recs.length > 0;
@@ -215,7 +222,7 @@
     // card horizontal do calendário: miniatura + headline + tipo/data + status
     const ccard = t => {
       const st = T.statusInfo(T.status(t)); const capa = UI.capaUrl(t);
-      return `<button class="ccard ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}" title="${esc(T.titulo(t))}">
+      return `<button class="ccard ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}" data-mover="${esc(t.id)}" title="${esc(T.titulo(t))}">
         <span class="ccard-thumb">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="fa-solid ${icone(t)}"></i>`}</span>
         <span class="ccard-txt"><span class="ccard-t">${esc(T.titulo(t))}</span>
           <span class="ccard-s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}<span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span></span></span>
@@ -231,7 +238,7 @@
       for (let i = 0; i < total; i++) {
         const d = new Date(y, m - 1, 1 - offset + i), iso = d.toLocaleDateString('sv-SE'), fora = iso.slice(0, 7) !== cmes;
         const itens = fora ? [] : (porDia[iso] || []);
-        html += `<div class="ccal-day ${fora ? 'fora' : ''} ${iso === hoje ? 'hoje' : ''} ${itens.length ? '' : 'vazio'}">
+        html += `<div data-d="${iso}" class="ccal-day ${fora ? 'fora' : ''} ${iso === hoje ? 'hoje' : ''} ${itens.length ? '' : 'vazio'}">
           <div class="ccal-num"><b>${d.getDate()}</b><span class="ccal-lbl">${UI.diaSemana(iso)}, ${UI.diaMes(iso)}</span>${fora ? '' : `<button class="ccal-add" data-novo="${iso}" aria-label="Novo conteúdo em ${UI.diaMes(iso)}"><i class="fa-solid fa-plus"></i></button>`}</div>
           ${itens.map(ccard).join('')}</div>`;
       }
@@ -253,8 +260,19 @@
       s.$('[data-galeria]').classList.toggle('hidden', vis !== 'gal');
       if (vis === 'cal') s.$('[data-cal]').innerHTML = desenharCal(arr);
       else s.$('[data-galeria]').innerHTML = arr.map(quadro).join('') || '<div class="empty" style="grid-column:1/-1">Nenhum conteúdo neste mês.</div>';
-      s.$$('[data-q]').forEach(b => b.onclick = () => Empresa.preview(b.dataset.q, reabrir));
+      s.$$('[data-q]').forEach(b => b.onclick = () => { if (!Arraste.ignorarClique) Empresa.preview(b.dataset.q, reabrir); });
+      if (vis === 'cal') s.$$('[data-cal] [data-mover]').forEach(el => Arraste.ligar(el, mudarData));
       s.$$('[data-novo]').forEach(b => b.onclick = () => Empresa.editarConteudo(null, { client: c.name, date: b.dataset.novo }, reabrir));
+    };
+    // solta um card em outro dia: muda a data do conteúdo e redesenha
+    const mudarData = (tid, iso) => {
+      const it = DB.get('tasks', tid);
+      if (!it || !iso || it.date === iso) return;
+      if (it.ig && it.ig.status === 'agendado') { App.toast('Este conteúdo já está agendado no Instagram. Cancele o agendamento no card e agende de novo no dia certo.', 'warn'); return; }
+      DB.put('tasks', { ...it, date: iso });
+      ts = conteudosDe(c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      drawGal(); render();
+      App.toast(`Movido para ${UI.dataBR(iso)}.`, 'ok');
     };
     s.$$('[data-mes]').forEach(b => b.onclick = () => {
       const n = Number(b.dataset.mes);
@@ -319,6 +337,86 @@
       r.$('#ok').onclick = () => { if (r.$('#n').value.trim().toLowerCase() !== c.name.trim().toLowerCase()) { App.toast('O nome não confere.', 'warn'); return; } DB.remove('clients', id); r.close(); s.close(); render(); App.toast('Cliente excluído.', 'ok'); };
     });
   }
+
+  // ---------- arrastar card do calendário do cliente para outro dia ----------
+  // Mouse: arraste o card. Toque: segure meio segundo e arraste até o dia.
+  const Arraste = (() => {
+    let a = null, rolagem = null;
+    const api = { ignorarClique: false };
+    const rolavel = el => el && el.closest('.sheet-body');
+    function ativar(x, y) {
+      if (!a || a.ativo) return;
+      a.ativo = true;
+      const g = document.createElement('div');
+      g.className = 'arraste-fantasma';
+      g.textContent = (a.el.querySelector('.ccard-t') || a.el).textContent.trim();
+      document.body.appendChild(g);
+      a.fantasma = g;
+      a.el.classList.add('arrastado');
+      document.body.classList.add('arrastando');
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+      mover(x, y);
+    }
+    function mover(x, y) {
+      if (!a || !a.ativo) return;
+      a.fantasma.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+      a.ultY = y;
+      const dia = document.elementFromPoint(x, y)?.closest('.ccal-day[data-d]') || null;
+      if (a.alvo && a.alvo !== dia) a.alvo.classList.remove('drop');
+      if (dia) dia.classList.add('drop');
+      a.alvo = dia;
+      if (!rolagem) rolagem = setInterval(() => {   // rola a ficha perto das bordas
+        if (!a || !a.ativo) { clearInterval(rolagem); rolagem = null; return; }
+        const box = rolavel(a.el); if (!box) return;
+        const r = box.getBoundingClientRect();
+        if (a.ultY < r.top + 70) box.scrollTop -= 14; else if (a.ultY > r.bottom - 70) box.scrollTop += 14;
+      }, 16);
+    }
+    function soltar() {
+      const x = a; a = null;
+      if (!x) return;
+      clearTimeout(x.timer);
+      if (!x.ativo) return;
+      x.fantasma.remove();
+      x.el.classList.remove('arrastado');
+      document.body.classList.remove('arrastando');
+      if (x.alvo) x.alvo.classList.remove('drop');
+      api.ignorarClique = true; setTimeout(() => { api.ignorarClique = false; }, 350);
+      if (x.alvo && x.alvo.dataset.d) x.onDrop(x.id, x.alvo.dataset.d);
+    }
+    api.ligar = (el, onDrop) => {
+      el.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        e.preventDefault();   // evita o arrasto nativo da imagem/seleção de texto
+        a = { el, id: el.dataset.mover, onDrop, x: e.clientX, y: e.clientY, ativo: false, alvo: null };
+      });
+      el.addEventListener('dragstart', e => e.preventDefault());
+      el.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        a = { el, id: el.dataset.mover, onDrop, x: t.clientX, y: t.clientY, ativo: false, alvo: null, toque: true };
+        a.timer = setTimeout(() => ativar(a.x, a.y), 450);
+      }, { passive: true });
+      el.addEventListener('touchmove', e => {
+        if (!a || !a.toque) return;
+        const t = e.touches[0];
+        if (!a.ativo) { if (Math.hypot(t.clientX - a.x, t.clientY - a.y) > 10) { clearTimeout(a.timer); a = null; } return; }
+        e.preventDefault();
+        mover(t.clientX, t.clientY);
+      }, { passive: false });
+      el.addEventListener('touchend', e => { if (a && a.toque) { if (a.ativo) e.preventDefault(); soltar(); } });
+      el.addEventListener('touchcancel', () => { if (a && a.toque) soltar(); });
+    };
+    window.addEventListener('pointermove', e => {
+      if (!a || a.toque) return;
+      if (!a.ativo) { if (Math.hypot(e.clientX - a.x, e.clientY - a.y) > 6) ativar(e.clientX, e.clientY); return; }
+      e.preventDefault();
+      mover(e.clientX, e.clientY);
+    });
+    window.addEventListener('pointerup', () => { if (a && !a.toque) soltar(); });
+    document.addEventListener('contextmenu', e => { if (a) e.preventDefault(); });
+    return api;
+  })();
 
   document.querySelectorAll('#f-status button').forEach(b => b.onclick = () => { filtro = b.dataset.s; document.querySelectorAll('#f-status button').forEach(x => x.classList.toggle('on', x === b)); render(); });
   $('busca').addEventListener('input', e => { busca = e.target.value.toLowerCase().trim(); render(); });
