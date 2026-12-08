@@ -85,7 +85,7 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="portal"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=19"></script>
 <script type="text/plain" data-app>
   const { esc, T } = UI;
   const $ = id => document.getElementById(id);
@@ -120,6 +120,7 @@
       <div class="wrap-row mt-4">
         ${podeVer && UI.linkOk(t.drive) && !(t.midias || []).length ? `<a class="btn btn-ghost" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-brands fa-google-drive"></i> Ver material</a>` : ''}
         ${e === 'aprovar' ? `<button class="btn btn-white" data-ok="${esc(t.id)}"><i class="fa-solid fa-check"></i> Aprovar</button><button class="btn btn-ghost" data-adj="${esc(t.id)}"><i class="fa-solid fa-pen"></i> Pedir ajuste</button>` : ''}
+        ${e === 'aprovado' || e === 'postado' ? UI.botoesBaixar(t) : ''}
         ${e === 'aprovado' ? '<span class="small muted"><i class="fa-solid fa-circle-check"></i> Aprovado</span>' : ''}
         ${e === 'postado' ? '<span class="small muted"><i class="fa-solid fa-paper-plane"></i> Já postado</span>' : ''}
       </div>`;
@@ -183,10 +184,17 @@
   }
 
   function renderAprovar(arr) {
+    const aprovados = conteudos().filter(t => estado(t) === 'aprovado').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
     $('lista').innerHTML = arr.map(t => `<article class="card card-lg">
         <div class="row-between" style="align-items:flex-start"><div style="min-width:0"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) : ''}</div><h2 class="h2 mt-1">${esc(T.titulo(t))}</h2></div><span class="pill pill-accent" style="flex-shrink:0">Para aprovar</span></div>
         ${corpo(t, true)}
       </article>`).join('') || '<div class="card empty"><i class="fa-solid fa-mug-hot"></i>Nada para aprovar agora.<br><button class="btn btn-white btn-sm mt-3" data-ir-cal>Ver o calendário da semana</button></div>';
+    // aprovados ficam por último, só com o botão de baixar
+    if (aprovados.length) $('lista').innerHTML += `<div class="eyebrow mt-4">Aprovados · prontos para baixar</div>` + aprovados.map(t => { const capa = UI.capaUrl(t); return `<article class="card card-tight row" style="gap:12px;align-items:center">
+        ${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()" style="width:56px;height:70px;object-fit:cover;border-radius:8px;flex-shrink:0">` : ''}
+        <div style="min-width:0;flex:1"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) : ''}</div><div style="font-weight:600">${esc(T.titulo(t))}</div></div>
+        <div style="flex-shrink:0">${UI.botoesBaixar(t) || (UI.linkOk(t.drive) ? `<a class="btn btn-white" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i> Baixar</a>` : '<span class="pill pill-ok">Aprovado</span>')}</div>
+      </article>`; }).join('');
     const ir = $('lista').querySelector('[data-ir-cal]'); if (ir) ir.onclick = () => { aba = 'cal'; render(); };
     ligar($('lista'), render);
   }

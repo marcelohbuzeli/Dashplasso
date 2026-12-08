@@ -248,6 +248,44 @@
   const midiaImg = (m, w = 1600) => m.id === 'demo-video' ? 'https://lh3.googleusercontent.com/d/1Ig7DAzpcYx6C_xw4ua3zBSnfJWAtc0YB=w' + w : `https://lh3.googleusercontent.com/d/${m.id}=w${w}`;
   const midiaThumbAlt = (m, w = 1000) => `https://drive.google.com/thumbnail?id=${m.id}&sz=w${w}`;
 
+  // baixar o arquivo ORIGINAL do Drive (sem recompressão, sem abrir o player do Drive).
+  // confirm=t pula a tela "não foi possível verificar vírus" dos arquivos grandes (> ~100 MB);
+  // o Drive responde com Content-Disposition: attachment, então o navegador (inclusive iOS/Android) baixa direto.
+  const driveIdDe = url => (String(url || '').match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || String(url || '').match(/[?&]id=([A-Za-z0-9_-]{10,})/) || [])[1] || '';
+  const baixarUrl = id => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+  function videosBaixar(t) {
+    const vs = (t.midias || []).filter(m => m && m.id && m.tipo === 'video' && m.id !== 'demo-video');
+    if (vs.length) return vs;
+    // sem mídias carregadas: usa o link do Drive se for de um arquivo (não pasta) num conteúdo de vídeo
+    const id = !(t.midias || []).length && /reel|v[ií]deo/i.test(t.type || '') ? driveIdDe(t.drive) : '';
+    return id ? [{ id, nome: '', tipo: 'video' }] : [];
+  }
+  // tudo o que o cliente pode baixar de um conteúdo: vídeos e imagens (carrossel), na ordem do Drive
+  function arquivosBaixar(t) {
+    const ms = (t.midias || []).filter(m => m && m.id && m.id !== 'demo-video' && m.tipo !== 'pasta');
+    return ms.length ? ms : videosBaixar(t);
+  }
+  // UM botão só: com 1 arquivo é um link direto; com vários, baixa todos em sequência
+  function botoesBaixar(t, { classe = 'btn btn-white' } = {}) {
+    const vs = arquivosBaixar(t);
+    if (!vs.length) return '';
+    if (vs.length === 1) return `<a class="${classe}" href="${baixarUrl(vs[0].id)}" download="${esc(vs[0].nome || 'arquivo')}" rel="noopener" title="Baixar o arquivo original"><i class="fa-solid fa-download"></i> Baixar</a>`;
+    return `<button type="button" class="${classe}" data-baixar-todos="${esc(vs.map(m => m.id).join(','))}" title="Baixar os ${vs.length} arquivos originais"><i class="fa-solid fa-download"></i> Baixar (${vs.length} arquivos)</button>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-baixar-todos]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const ids = b.dataset.baixarTodos.split(',').filter(Boolean);
+    ids.forEach((id, i) => setTimeout(() => {
+      const f = document.createElement('iframe');
+      f.style.display = 'none'; f.src = baixarUrl(id);
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 120000);
+    }, i * 900));
+    if (window.App && App.toast) App.toast(`Baixando ${ids.length} arquivos…`, 'ok');
+  });
+
   // carrossel: arraste para o lado (mesma ordem do Drive)
   function carrossel(midias, { ratio = '4/5', capa = false } = {}) {
     const ms = (midias || []).filter(m => m && m.id);
@@ -435,5 +473,5 @@
     };
   }
 
-  window.UI = { mount, sheet, menu, trocarSenha, chamarFuncao, driveBuscar, linkOk, linkProblema, carrossel, ativarCarrosseis, capaUrl, midiaImg, agenda, formData, esc, keepParams, TABS, hoje, agoraHM, brl, brlParts, dataBR, diaMes, dias, addDias, mesNome, diaSemana, quando, saudacao, iniciais, STATUS, FORMATOS, T };
+  window.UI = { mount, sheet, menu, trocarSenha, chamarFuncao, driveBuscar, baixarUrl, botoesBaixar, linkOk, linkProblema, carrossel, ativarCarrosseis, capaUrl, midiaImg, agenda, formData, esc, keepParams, TABS, hoje, agoraHM, brl, brlParts, dataBR, diaMes, dias, addDias, mesNome, diaSemana, quando, saudacao, iniciais, STATUS, FORMATOS, T };
 })();
