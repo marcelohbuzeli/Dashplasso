@@ -15,7 +15,7 @@ from typing import Callable
 
 from .config import Config
 
-FEITOS = ("postado", "aprovadas", "approved")
+FEITOS = ("postado", "agendado", "aprovadas", "approved")
 DIAS_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 
@@ -75,7 +75,7 @@ def montar(db, hoje: dt.date | None = None) -> str:
         extra = []
         if t.get("date"):
             extra.append(_dia_txt(_d(t["date"]), hoje))
-        st = {"urgent": "urgente", "afazer": "a fazer", "pronto": "pronto (com o cliente)"}.get(t.get("status"), t.get("status") or "")
+        st = {"urgent": "ajuste pedido", "afazer": "planejamento", "planejamento": "planejamento", "gravar": "a gravar", "editar": "editar/criar", "pronto": "pronto (com o cliente)"}.get(t.get("status"), t.get("status") or "")
         if st:
             extra.append(st)
         if t.get("isRejected"):

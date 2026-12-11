@@ -11,11 +11,18 @@
   const nomesClientes = () => [...new Set([...DB.list('clients').map(c => c.name), ...DB.list('crm').map(l => l.name)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const datalist = () => `<datalist id="dl-clientes">${nomesClientes().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
 
-  // ---------- objetivo e fase (mesmos nomes do Notion) ----------
-  const OBJETIVOS = ['Vendas', 'Conexão', 'Desejo', 'Autoridade', 'Educativo', 'Humor', 'Trend'];
-  const FASES = ['Planejamento', 'Captação', 'Edição', 'Criação', 'Legendas', 'Postagem / Agendamento', 'Agendado', 'Postado', 'Falhou'];
+  // ---------- objetivo (mesmos nomes do Notion) ----------
+  const OBJETIVOS = ['Vendas', 'Conexão', 'Desejo', 'Autoridade', 'Educativo', 'Humor', 'Trend', 'Influenciadora'];
+  // etiqueta colorida do objetivo, para bater o olho no card fechado
+  const OBJ_COR = { 'Vendas': '#3ee6a0', 'Conexão': '#ff8fb1', 'Desejo': '#ff7a59', 'Autoridade': '#7aa8ff', 'Educativo': '#5ad1e6', 'Humor': '#ffd23f', 'Trend': '#b58cff', 'Influenciadora': '#ff5fd2' };
+  const objetivoPill = t => {
+    if (!t.objetivo) return '';
+    const c = OBJ_COR[t.objetivo] || '#c9c9d6';
+    return `<span class="pill pill-obj" style="--obj:${c}"><i class="fa-solid fa-bullseye"></i>${esc(t.objetivo)}</span>`;
+  };
   const FORMATOS_ED = [...FORMATOS, 'Reels Teste', 'A definir'];
-  const faseTxt = t => [t.fase, t.nivel].filter(Boolean).join(' ');
+  // avisos que acompanham o status: urgente (ajuste ou prazo em 48h) e falha ao publicar no Instagram
+  const avisos = t => `${T.urgente(t) ? `<span class="pill pill-danger">${t.isRejected ? 'Ajuste' : 'Urgente'}</span>` : ''}${t.fase === 'Falhou' ? '<span class="pill pill-danger"><i class="fa-brands fa-instagram"></i>Falhou</span>' : ''}`;
 
   // ---------- agentes (Editor de vídeo e Design) ----------
   // O botão só coloca o conteúdo na fila. Quem executa é o agente no Mac (tarefa agendada do Claude),
@@ -140,7 +147,7 @@
     if (canc) canc.onclick = async () => {
       const { error } = await App.supabase.from('ig_agendamentos').update({ status: 'cancelado' }).eq('id', ig.agendamentoId).eq('status', 'agendado');
       if (error) { st(`<span style="color:#ff9aa7">${esc(error.message)}</span>`); return; }
-      const a = DB.get('tasks', id); a.instagram = { ...ig, status: 'cancelado' }; if (a.fase === 'Agendado') a.fase = 'Postagem / Agendamento'; DB.put('tasks', a); await DB.flush();
+      const a = DB.get('tasks', id); a.instagram = { ...ig, status: 'cancelado' }; if (a.status === 'agendado') a.status = 'aprovadas'; a.fase = ''; DB.put('tasks', a); await DB.flush();
       s.close(); App.toast('Agendamento cancelado.', 'ok'); onDone && onDone(a);
     };
     const ok = s.$('[data-ig-ok]');
@@ -172,7 +179,7 @@
         if (error) throw new Error(error.message);
         const a = DB.get('tasks', id);
         a.instagram = { agendamentoId: data.id, status: 'agendado', publicarEm: dia, hora };
-        a.fase = 'Agendado';
+        a.status = 'agendado'; a.fase = ''; // status automático: agendado no Instagram
         if (!a.legenda) a.legenda = legenda;
         DB.put('tasks', a); await DB.flush();
         s.close(); App.toast(`Agendado no Instagram: ${UI.dataBR(dia)} às ${hora}. Conferindo…`, 'ok'); onDone && onDone(a);
@@ -247,11 +254,11 @@
           <span class="pill ${st.pill}" style="flex-shrink:0">${st.label}</span>
         </div>
         <div class="row mt-2 small muted" style="flex-wrap:wrap;gap:6px 10px">
+          ${avisos(t)}
           ${showClient && t.client ? `<span><i class="fa-solid fa-user tiny"></i> ${esc(t.client)}</span>` : ''}
           ${t.type ? `<span><i class="fa-solid fa-clapperboard tiny"></i> ${esc(t.type)}</span>` : ''}
           ${t.date ? `<span><i class="fa-regular fa-calendar tiny"></i> ${UI.quando(t.date)}</span>` : ''}
-          ${t.objetivo ? `<span><i class="fa-solid fa-bullseye tiny"></i> ${esc(t.objetivo)}</span>` : ''}
-          ${faseTxt(t) ? `<span><i class="fa-solid fa-diagram-next tiny"></i> ${esc(faseTxt(t))}</span>` : ''}
+          ${objetivoPill(t)}
           ${UI.linkOk(t.drive) ? '<span><i class="fa-brands fa-google-drive tiny"></i> Drive</span>' : t.drive ? '<span style="color:#ff9aa7"><i class="fa-solid fa-link-slash tiny"></i> Link do Drive inválido</span>' : ''}
           ${(t.referencias || []).length + Refs.links(t).length ? `<span><i class="fa-solid fa-images tiny"></i> ${(t.referencias || []).length + Refs.links(t).length} ref.</span>` : ''}
         </div>
@@ -263,12 +270,13 @@
   // ---------- editor de conteúdo ----------
   function editarConteudo(id, defaults = {}, onDone) {
     const novo = !id;
-    const t = novo ? { id: T.novoId(), kind: 'post', status: 'afazer', isRejected: false, type: 'Reels', headline: '', client: '', date: UI.hoje(), ...defaults } : { ...DB.get('tasks', id) };
+    const t = novo ? { id: T.novoId(), kind: 'post', status: 'planejamento', isRejected: false, type: 'Reels', headline: '', client: '', date: UI.hoje(), ...defaults } : { ...DB.get('tasks', id) };
     if (!t || !t.id) return App.toast('Conteúdo não encontrado.', 'err');
     const st = T.status(t);
     const s = UI.sheet({
       title: novo ? 'Novo conteúdo' : 'Conteúdo',
       wide: true,
+      onClose: () => aoFechar(),
       html: `${datalist()}
         <div class="form-grid">
           <label class="field full"><span>Título / headline</span><input class="input" name="headline" value="${esc(t.headline || '')}" placeholder="Ex.: 3 sinais de que sua pele precisa de cuidado"></label>
@@ -277,7 +285,6 @@
           <label class="field"><span>Data da postagem</span><input class="input" type="date" name="date" value="${esc(t.date || '')}"></label>
           <label class="field"><span>Status</span><select class="select" name="status">${STATUS.map(x => `<option value="${x.id}" ${x.id === st ? 'selected' : ''}>${x.label}</option>`).join('')}</select></label>
           <label class="field"><span>Objetivo</span><select class="select" name="objetivo"><option value="">—</option>${[...new Set([...OBJETIVOS, t.objetivo].filter(Boolean))].map(o => `<option ${o === t.objetivo ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
-          <label class="field"><span>Momento (fase)</span><select class="select" name="fase"><option value="">—</option>${[...new Set([...FASES, t.fase].filter(Boolean))].map(o => `<option ${o === t.fase ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
           <div class="full midia-box">
             <label class="field"><span><i class="fa-brands fa-google-drive"></i> Link do Drive com o material (pasta ou arquivo)</span>
               <div class="row"><input class="input grow" type="url" name="drive" value="${esc(t.drive || '')}" placeholder="Cole o link da pasta do Drive"><button type="button" class="btn btn-ghost" data-buscar>Buscar</button></div></label>
@@ -307,7 +314,7 @@
           ${t.isRejected ? `<div class="full card card-tight" style="border-color:rgba(255,90,110,.4)"><div class="small" style="color:#ff9aa7"><i class="fa-solid fa-rotate-left"></i> ${esc(t.notes || 'Ajuste pedido pelo cliente')}</div><label class="check mt-2 small"><input type="checkbox" name="resolvido"> Ajuste feito (tirar o aviso)</label></div>` : ''}
         </div>
         ${t.tempoGasto ? `<p class="muted small mt-3"><i class="fa-solid fa-stopwatch"></i> Tempo gasto no Modo Trabalho: ${Math.round(t.tempoGasto / 60)} min</p>` : ''}`,
-      foot: `${novo ? '' : '<button class="btn btn-danger" data-del><i class="fa-solid fa-trash"></i></button>'}${novo ? '' : botaoAgente(t)}${novo ? '' : botaoInstagram(t)}${UI.linkOk(t.drive) ? `<a class="btn btn-ghost" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-brands fa-google-drive"></i> Drive</a>` : ''}${UI.linkOk(t.projetoEditor) ? `<a class="btn btn-ghost" href="${esc(t.projetoEditor)}" target="_blank" rel="noopener"><i class="fa-solid fa-film"></i> Ajustar no Editor</a>` : ''}<button class="btn btn-white" data-save>Salvar</button>`
+      foot: `${novo ? '' : '<button class="btn btn-danger" data-del><i class="fa-solid fa-trash"></i></button>'}${novo ? '' : botaoAgente(t)}${novo ? '' : botaoInstagram(t)}${UI.linkOk(t.drive) ? `<a class="btn btn-ghost" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-brands fa-google-drive"></i> Drive</a>` : ''}${novo ? '' : UI.botoesBaixar(t)}${UI.linkOk(t.projetoEditor) ? `<a class="btn btn-ghost" href="${esc(t.projetoEditor)}" target="_blank" rel="noopener"><i class="fa-solid fa-film"></i> Ajustar no Editor</a>` : ''}<button class="btn btn-white" data-save>Salvar</button>`
     });
     let midias = (t.midias || []).slice();
     let linkBuscado = (t.midias || []).length ? (t.drive || '') : '';
@@ -404,33 +411,62 @@
       st.textContent = `${refs.length} imagem(ns) de referência. Clique em Salvar.`;
     };
 
+    // ---------- salvar (botão) e salvamento automático ao fechar ----------
+    // Fechar o card de qualquer jeito (clique fora, X, Esc, abrir o agente ou o Instagram) salva o que mudou.
+    const retrato = () => JSON.stringify([UI.formData(s.el), refs.map(r => r.path)]);
+    let inicial = retrato();
+    let descartar = false;
+    const montar = (f, { auto }) => {
+      const orig = novo ? {} : (DB.get('tasks', id) || {});
+      const out = { ...t, ...orig, headline: f.headline.trim() || (auto ? 'Sem título' : ''), client: f.client.trim(), type: f.type, date: f.date, drive: f.drive.trim(), roteiro: f.roteiro, legenda: f.legenda, caption: f.legenda, observacoes: f.observacoes, objetivo: f.objetivo };
+      out.kind = 'post';
+      out.referencias = refs;
+      out.referenciasLinks = (f.referenciasLinks || '').trim();
+      if (!out.drive) out.midias = [];
+      else if (out.drive === linkBuscado) out.midias = midias;
+      else out.midias = orig.midias || [];
+      out.midiasEm = new Date().toISOString();
+      // status: só grava quando foi trocado (assim não apaga um "aprovado" que chegou do cliente com o card aberto)
+      out.status = (novo || f.status !== st) ? f.status : (orig.status || f.status);
+      if (out.status === 'postado') out.postadoEm = out.postadoEm || new Date().toISOString();
+      if (novo || f.status !== st) out.fase = '';
+      if (out.isRejected && (f.resolvido || ['pronto', 'aprovadas', 'agendado', 'postado'].includes(out.status))) {
+        out.historicoAjustes = [...(out.historicoAjustes || []), { pedido: String(out.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''), resolvidoEm: new Date().toISOString() }];
+        out.isRejected = false; out.notes = '';
+      }
+      return out;
+    };
     s.$('[data-save]').onclick = async () => {
       const f = UI.formData(s.el);
       if (!f.headline.trim()) { App.toast('Dê um título ao conteúdo.', 'warn'); return; }
       if (UI.linkProblema(f.drive)) { s.$('[data-midia-status]').innerHTML = `<span style="color:#ff9aa7">${esc(UI.linkProblema(f.drive))}</span>`; s.$('[name=drive]').focus(); App.toast('O link do Drive não é um link do navegador.', 'warn'); return; }
       if (f.drive.trim() && f.drive.trim() !== linkBuscado) await buscar();
-      const orig = novo ? {} : DB.get('tasks', id);
-      const out = { ...orig, ...t, headline: f.headline.trim(), client: f.client.trim(), type: f.type, date: f.date, drive: f.drive.trim(), roteiro: f.roteiro, legenda: f.legenda, caption: f.legenda, observacoes: f.observacoes, objetivo: f.objetivo, fase: f.fase };
-      out.kind = 'post';
-      out.referencias = refs;
-      out.referenciasLinks = (f.referenciasLinks || '').trim();
       if (removidas.length) Refs.apagar(removidas).catch(() => {});
-      out.midias = f.drive.trim() ? midias : [];
-      out.midiasEm = new Date().toISOString();
-      // status escolhido à mão fica fixo; se não mexeu, continua automático (urgente quando faltar 48h)
-      if (novo || f.status !== st) { out.status = f.status; out.manuallyMovedToPronto = !novo || f.status !== 'afazer'; }
-      if (f.fase === 'Postado' && f.status === st && st !== 'postado') out.status = 'postado';
-      if (out.status === 'postado') { out.fase = 'Postado'; out.postadoEm = out.postadoEm || new Date().toISOString(); }
-      else if (out.fase === 'Postado') out.fase = '';
-      if (out.isRejected && (f.resolvido || f.status === 'pronto' || f.status === 'aprovadas')) {
-        out.historicoAjustes = [...(out.historicoAjustes || []), { pedido: String(out.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''), resolvidoEm: new Date().toISOString() }];
-        out.isRejected = false; out.notes = '';
-      }
+      const out = montar(f, { auto: false });
       DB.put('tasks', out);
+      inicial = retrato(); // já salvo: fechar não salva de novo
       s.close(); App.toast(novo ? 'Conteúdo criado.' : 'Conteúdo salvo.', 'ok'); onDone && onDone(out);
     };
+    function aoFechar() {
+      window.removeEventListener('pagehide', aoFechar);
+      if (descartar || retrato() === inicial) return;
+      const f = UI.formData(s.el);
+      // conteúdo novo sem nada escrito: não cria card vazio
+      if (novo && !['headline', 'roteiro', 'legenda', 'observacoes', 'drive', 'referenciasLinks'].some(k => String(f[k] || '').trim()) && !refs.length) return;
+      if (removidas.length) Refs.apagar(removidas).catch(() => {});
+      const out = montar(f, { auto: true });
+      DB.put('tasks', out);
+      inicial = retrato();
+      App.toast(novo ? 'Conteúdo criado e salvo automaticamente.' : 'Alterações salvas automaticamente.', 'ok');
+      onDone && onDone(out);
+      // link do Drive novo que ainda não foi buscado: busca as mídias depois de salvar
+      if (out.drive && out.drive !== linkBuscado && !UI.linkProblema(out.drive)) {
+        UI.driveBuscar(out.drive).then(m => { const a = DB.get('tasks', out.id); if (a && a.drive === out.drive) { a.midias = m; a.midiasEm = new Date().toISOString(); DB.put('tasks', a); onDone && onDone(a); } }).catch(() => {});
+      }
+    }
+    window.addEventListener('pagehide', aoFechar); // recarregou/fechou a aba com o card aberto
     const del = s.$('[data-del]');
-    if (del) del.onclick = () => { if (!confirm(`Excluir "${T.titulo(t)}"?`)) return; DB.remove('tasks', id); s.close(); App.toast('Excluído.', 'ok'); onDone && onDone(null); };
+    if (del) del.onclick = () => { if (!confirm(`Excluir "${T.titulo(t)}"?`)) return; descartar = true; DB.remove('tasks', id); s.close(); App.toast('Excluído.', 'ok'); onDone && onDone(null); };
     return s;
   }
 
@@ -507,10 +543,9 @@
 
   function mover(id, status) {
     const t = DB.get('tasks', id); if (!t) return;
-    if (status === 'postado') { t.fase = 'Postado'; t.postadoEm = t.postadoEm || new Date().toISOString(); }
-    else if (t.fase === 'Postado') t.fase = '';
+    if (status === 'postado') t.postadoEm = t.postadoEm || new Date().toISOString();
+    t.fase = ''; // o antigo "momento" saiu: o status manda
     t.status = status;
-    t.manuallyMovedToPronto = true; // status escolhido à mão
     if ((status === 'aprovadas' || status === 'pronto') && t.isRejected) { t.historicoAjustes = [...(t.historicoAjustes || []), { pedido: String(t.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''), resolvidoEm: new Date().toISOString() }]; t.isRejected = false; t.notes = ''; }
     DB.put('tasks', t);
   }
@@ -521,7 +556,7 @@
     const st = T.status(t);
     const s = UI.sheet({
       title: esc(T.titulo(t)), wide: true,
-      html: `<div class="row mb-3" style="flex-wrap:wrap"><span class="pill ${T.statusInfo(st).pill}">${T.statusInfo(st).label}</span>${t.client ? `<span class="pill">${esc(t.client)}</span>` : ''}${t.type ? `<span class="pill">${esc(t.type)}</span>` : ''}${t.objetivo ? `<span class="pill"><i class="fa-solid fa-bullseye"></i>${esc(t.objetivo)}</span>` : ''}${faseTxt(t) ? `<span class="pill"><i class="fa-solid fa-diagram-next"></i>${esc(faseTxt(t))}</span>` : ''}${t.date ? `<span class="pill"><i class="fa-regular fa-calendar"></i>${UI.dataBR(t.date)}</span>` : ''}${agenteInfo(t)}</div>
+      html: `<div class="row mb-3" style="flex-wrap:wrap"><span class="pill ${T.statusInfo(st).pill}">${T.statusInfo(st).label}</span>${avisos(t)}${t.client ? `<span class="pill">${esc(t.client)}</span>` : ''}${t.type ? `<span class="pill">${esc(t.type)}</span>` : ''}${objetivoPill(t)}${t.date ? `<span class="pill"><i class="fa-regular fa-calendar"></i>${UI.dataBR(t.date)}</span>` : ''}${agenteInfo(t)}</div>
         ${(() => { const k = agenteDe(t); const a = k && (t.agentes || {})[k]; if (!a || !a.status) return ''; const linhas = [a.observacao ? `<b>Suas observações:</b> ${esc(a.observacao)}` : '', a.resumo ? `<b>Entrega:</b> ${esc(a.resumo)}` : '', a.onde ? `<b>Onde:</b> ${/^https?:/.test(a.onde) ? `<a href="${esc(a.onde)}" target="_blank" rel="noopener">${esc(a.onde)}</a>` : esc(a.onde)}` : '', a.erro ? `<span style="color:#ff9aa7"><b>Erro:</b> ${esc(a.erro)}</span>` : ''].filter(Boolean); return linhas.length ? `<div class="card card-tight mb-3 small soft">${linhas.join('<br>')}</div>` : ''; })()}
         ${st === 'pronto' && !T.completo(t) ? `<div class="card card-tight mb-3 small" style="border-color:rgba(255,190,80,.45);color:#ffd28a"><i class="fa-solid fa-triangle-exclamation"></i> Sem link do Drive: o cliente ainda não vê este conteúdo. Cole o link da versão final para ele aprovar.</div>` : ''}
         ${t.isRejected ? `<div class="card card-tight mb-3" style="border-color:rgba(255,90,110,.45)"><div class="small" style="color:#ff9aa7"><i class="fa-solid fa-rotate-left"></i> <b>Cliente pediu ajuste:</b> ${esc(String(t.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''))}</div></div>` : ''}
@@ -529,11 +564,11 @@
         ${t.legenda || t.caption ? `<div class="eyebrow mt-4 mb-2">Legenda</div><div class="small soft" style="white-space:pre-line">${esc(t.legenda || t.caption)}</div>` : ''}
         ${t.roteiro ? `<details class="mt-3" ${t.legenda || t.caption ? '' : 'open'}><summary class="small muted" style="cursor:pointer">Roteiro / descrição</summary><div class="small soft mt-2" style="white-space:pre-line">${esc(t.roteiro)}</div></details>` : ''}
         ${(t.historicoAjustes || []).length ? `<details class="mt-3"><summary class="small muted" style="cursor:pointer">Ajustes anteriores (${t.historicoAjustes.length})</summary>${t.historicoAjustes.map(h => `<div class="small soft mt-2">• ${esc(h.pedido)} <span class="muted">— resolvido em ${UI.dataBR((h.resolvidoEm || '').slice(0, 10))}</span></div>`).join('')}</details>` : ''}`,
-      foot: `<button class="btn btn-ghost" data-edit><i class="fa-solid fa-pen"></i> Editar</button>${botaoAgente(t)}${botaoInstagram(t)}
+      foot: `<button class="btn btn-ghost" data-edit><i class="fa-solid fa-pen"></i> Editar</button>${UI.botoesBaixar(t)}${botaoAgente(t)}${botaoInstagram(t)}
         ${UI.linkOk(t.projetoEditor) ? `<a class="btn btn-ghost" href="${esc(t.projetoEditor)}" target="_blank" rel="noopener"><i class="fa-solid fa-film"></i> Ajustar no Editor</a>` : ''}
-        ${st !== 'pronto' && st !== 'aprovadas' && st !== 'postado' ? '<button class="btn btn-white" data-pronto><i class="fa-solid fa-paper-plane"></i> Pronto p/ cliente</button>' : ''}
-        ${st !== 'aprovadas' && st !== 'postado' ? '<button class="btn btn-ghost" data-aprovar><i class="fa-solid fa-check"></i> Marcar aprovado</button>' : ''}
-        ${st === 'aprovadas' ? '<button class="btn btn-white" data-postado><i class="fa-solid fa-paper-plane"></i> Marcar postado</button>' : ''}`
+        ${!['pronto', 'aprovadas', 'agendado', 'postado'].includes(st) ? '<button class="btn btn-white" data-pronto><i class="fa-solid fa-paper-plane"></i> Pronto p/ cliente</button>' : ''}
+        ${!['aprovadas', 'agendado', 'postado'].includes(st) ? '<button class="btn btn-ghost" data-aprovar><i class="fa-solid fa-check"></i> Marcar aprovado</button>' : ''}
+        ${st === 'aprovadas' || st === 'agendado' ? '<button class="btn btn-white" data-postado><i class="fa-solid fa-paper-plane"></i> Marcar postado</button>' : ''}`
     });
     UI.ativarCarrosseis(s.el);
     s.$('[data-edit]').onclick = () => { s.close(); setTimeout(() => editarConteudo(id, {}, onDone), 220); };
@@ -548,10 +583,10 @@
   function marcar(id, status) {
     const t = DB.get('tasks', id); if (!t) return;
     if (t.isRejected) { t.historicoAjustes = [...(t.historicoAjustes || []), { pedido: String(t.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''), resolvidoEm: new Date().toISOString() }]; t.notes = ''; }
-    t.status = status; t.isRejected = false; t.manuallyMovedToPronto = true;
+    t.status = status; t.isRejected = false; t.fase = '';
     if (status === 'pronto') t.enviadoClienteEm = new Date().toISOString();
     DB.put('tasks', t);
   }
 
-  window.Empresa = { preview, marcar, card, editarConteudo, editarCompromisso, abrir, novoNoDia, mover, nomesClientes, chamarAgente, agenteDe, OBJETIVOS, FASES };
+  window.Empresa = { preview, marcar, card, editarConteudo, editarCompromisso, abrir, novoNoDia, mover, nomesClientes, chamarAgente, agenteDe, OBJETIVOS, objetivoPill };
 })();

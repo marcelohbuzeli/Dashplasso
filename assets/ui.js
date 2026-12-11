@@ -11,6 +11,7 @@
 
   const TABS = [
     { id: 'home', href: 'index.html', icon: 'fa-house', label: 'Home', color: '#ff6d29', ink: '#ffffff' },
+    { id: 'jornada', href: 'jornada.html', icon: 'fa-mountain-sun', label: 'Jornada', color: '#f2a83b', ink: '#1a0f02' },
     { id: 'empresa', href: 'empresa.html', icon: 'fa-briefcase', label: 'Empresa', color: '#3d5bff', ink: '#ffffff' },
     { id: 'crm', href: 'crm.html', icon: 'fa-bullseye', label: 'CRM', color: '#fe2e4b', ink: '#ffffff' },
     { id: 'fin', href: 'finance.html', icon: 'fa-wallet', label: 'Financeiro', color: '#2bf0b4', ink: '#03140e' },
@@ -24,6 +25,7 @@
     { id: 'clientes', href: 'clients.html', label: 'Clientes', icon: 'fa-user-group' },
     { id: 'instagram', href: 'instagram.html', label: 'Instagram', icon: 'fa-camera-retro' },
     { id: 'pirata', href: 'pirata.html', label: 'Pirata', icon: 'fa-skull-crossbones' },
+    { id: 'trends', href: 'trends.html', label: 'Trends', icon: 'fa-arrow-trend-up' },
     { id: 'criacao', href: 'criacao.html', label: 'Criação IA', icon: 'fa-wand-magic-sparkles' }
   ];
 
@@ -131,13 +133,20 @@
   const iniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 
   // ---------- regras de tarefas / eventos (coleção "tasks" + "events" antigos) ----------
+  // status do conteúdo (único campo; o antigo "Momento/fase" saiu).
+  // aprovadas = automático quando o cliente aprova; agendado = automático ao agendar no Instagram;
+  // postado = automático quando o Instagram publica. Todos também podem ser escolhidos à mão.
   const STATUS = [
-    { id: 'urgent', label: 'Urgente', pill: 'pill-danger' },
-    { id: 'afazer', label: 'A fazer', pill: '' },
+    { id: 'planejamento', label: 'Planejamento', pill: '' },
+    { id: 'gravar', label: 'A gravar', pill: '' },
+    { id: 'editar', label: 'Editar / criar', pill: '' },
     { id: 'pronto', label: 'Pronto', pill: 'pill-warn' },
     { id: 'aprovadas', label: 'Aprovado', pill: 'pill-ok' },
+    { id: 'agendado', label: 'Agendado', pill: 'pill-agendado' },
     { id: 'postado', label: 'Postado', pill: 'pill-post' }
   ];
+  // status antigos (a fazer / urgente + "momento") viram os novos
+  const FASE_STATUS = { 'planejamento': 'planejamento', 'captação': 'gravar', 'captacao': 'gravar', 'edição': 'editar', 'edicao': 'editar', 'criação': 'editar', 'criacao': 'editar', 'legendas': 'editar', 'postagem / agendamento': 'editar', 'agendado': 'agendado', 'postado': 'postado' };
   const FORMATOS = ['Reels', 'Carrossel', 'Story', 'Foto Única', 'Estático', 'Vídeo'];
   const T = {
     kind(t) {
@@ -159,25 +168,28 @@
       if (f) s = 'Follow-up com ' + f[1];
       return s;
     },
-    // status efetivo (mesma regra do kanban antigo: vence em até 48h ou reprovado = urgente)
+    // status do conteúdo (os 7 de STATUS)
     status(t) {
-      if (t.status === 'postado') return 'postado';
-      if (t.status === 'aprovadas' || t.status === 'approved') return 'aprovadas';
-      if (t.status === 'pronto') return 'pronto';
-      if (t.isRejected) return 'urgent';
-      if (t.manuallyMovedToPronto) return t.status || 'afazer';
-      if (t.date) {
-        const h = (new Date(t.date + 'T23:59:59') - new Date()) / 36e5;
-        if (h <= 48) return 'urgent';
-      }
-      return t.status === 'urgent' && !t.date ? 'urgent' : 'afazer';
+      const s = t.status;
+      if (s === 'postado') return 'postado';
+      if (s === 'agendado') return 'agendado';
+      if (s === 'aprovadas' || s === 'approved') return 'aprovadas';
+      if (t.isRejected) return 'editar';          // cliente pediu ajuste: volta para edição
+      if (s === 'pronto' || s === 'planejamento' || s === 'gravar' || s === 'editar') return s;
+      return FASE_STATUS[String(t.fase || '').trim().toLowerCase()] || 'planejamento';
+    },
+    // aviso de urgência (não é status): ajuste pedido ou data em até 48h e ainda em produção
+    urgente(t) {
+      if (t.isRejected) return true;
+      if (['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t))) return false;
+      return !!t.date && (new Date(t.date + 'T23:59:59') - new Date()) / 36e5 <= 48;
     },
     // conteúdo completo = tem o link do Drive com a versão final (só esses vão para o cliente aprovar)
     completo(t) { return !!(linkOk(t.drive) || (t.midias || []).length); },
     // está com o cliente para aprovar agora
     paraCliente(t) { return T.status(t) === 'pronto' && !t.isRejected && T.completo(t); },
-    encerrado(t) { const s = T.status(t); return s === 'aprovadas' || s === 'postado'; },
-    statusInfo(id) { return STATUS.find(s => s.id === id) || STATUS[1]; },
+    encerrado(t) { const s = T.status(t); return s === 'aprovadas' || s === 'agendado' || s === 'postado'; },
+    statusInfo(id) { return STATUS.find(s => s.id === id) || STATUS[0]; },
     conteudos() { return DB.list('tasks').filter(T.isConteudo); },
     // tudo que aparece no calendário (tarefas + eventos antigos)
     itensCalendario() {
@@ -244,6 +256,44 @@
   }
   const midiaImg = (m, w = 1600) => m.id === 'demo-video' ? 'https://lh3.googleusercontent.com/d/1Ig7DAzpcYx6C_xw4ua3zBSnfJWAtc0YB=w' + w : `https://lh3.googleusercontent.com/d/${m.id}=w${w}`;
   const midiaThumbAlt = (m, w = 1000) => `https://drive.google.com/thumbnail?id=${m.id}&sz=w${w}`;
+
+  // baixar o arquivo ORIGINAL do Drive (sem recompressão, sem abrir o player do Drive).
+  // confirm=t pula a tela "não foi possível verificar vírus" dos arquivos grandes (> ~100 MB);
+  // o Drive responde com Content-Disposition: attachment, então o navegador (inclusive iOS/Android) baixa direto.
+  const driveIdDe = url => (String(url || '').match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || String(url || '').match(/[?&]id=([A-Za-z0-9_-]{10,})/) || [])[1] || '';
+  const baixarUrl = id => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+  function videosBaixar(t) {
+    const vs = (t.midias || []).filter(m => m && m.id && m.tipo === 'video' && m.id !== 'demo-video');
+    if (vs.length) return vs;
+    // sem mídias carregadas: usa o link do Drive se for de um arquivo (não pasta) num conteúdo de vídeo
+    const id = !(t.midias || []).length && /reel|v[ií]deo/i.test(t.type || '') ? driveIdDe(t.drive) : '';
+    return id ? [{ id, nome: '', tipo: 'video' }] : [];
+  }
+  // tudo o que o cliente pode baixar de um conteúdo: vídeos e imagens (carrossel), na ordem do Drive
+  function arquivosBaixar(t) {
+    const ms = (t.midias || []).filter(m => m && m.id && m.id !== 'demo-video' && m.tipo !== 'pasta');
+    return ms.length ? ms : videosBaixar(t);
+  }
+  // UM botão só: com 1 arquivo é um link direto; com vários, baixa todos em sequência
+  function botoesBaixar(t, { classe = 'btn btn-white' } = {}) {
+    const vs = arquivosBaixar(t);
+    if (!vs.length) return '';
+    if (vs.length === 1) return `<a class="${classe}" href="${baixarUrl(vs[0].id)}" download="${esc(vs[0].nome || 'arquivo')}" rel="noopener" title="Baixar o arquivo original"><i class="fa-solid fa-download"></i> Baixar</a>`;
+    return `<button type="button" class="${classe}" data-baixar-todos="${esc(vs.map(m => m.id).join(','))}" title="Baixar os ${vs.length} arquivos originais"><i class="fa-solid fa-download"></i> Baixar (${vs.length} arquivos)</button>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-baixar-todos]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const ids = b.dataset.baixarTodos.split(',').filter(Boolean);
+    ids.forEach((id, i) => setTimeout(() => {
+      const f = document.createElement('iframe');
+      f.style.display = 'none'; f.src = baixarUrl(id);
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 120000);
+    }, i * 900));
+    if (window.App && App.toast) App.toast(`Baixando ${ids.length} arquivos…`, 'ok');
+  });
 
   // carrossel: arraste para o lado (mesma ordem do Drive)
   function carrossel(midias, { ratio = '4/5', capa = false } = {}) {
@@ -482,5 +532,5 @@
     };
   }
 
-  window.UI = { mount, sheet, menu, trocarSenha, chamarFuncao, driveBuscar, linkOk, linkProblema, carrossel, ativarCarrosseis, capaUrl, midiaImg, agenda, formData, esc, keepParams, TABS, hoje, agoraHM, brl, brlParts, dataBR, diaMes, dias, addDias, mesNome, diaSemana, quando, saudacao, iniciais, STATUS, FORMATOS, T };
+  window.UI = { mount, sheet, menu, trocarSenha, chamarFuncao, driveBuscar, baixarUrl, botoesBaixar, linkOk, linkProblema, carrossel, ativarCarrosseis, capaUrl, midiaImg, agenda, formData, esc, keepParams, TABS, hoje, agoraHM, brl, brlParts, dataBR, diaMes, dias, addDias, mesNome, diaSemana, quando, saudacao, iniciais, STATUS, FORMATOS, T };
 })();
