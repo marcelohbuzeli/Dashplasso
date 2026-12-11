@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Instagram</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
@@ -58,7 +58,7 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'instagram' });
   const { esc, T } = UI;
@@ -228,7 +228,7 @@
   const ym = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   const mesNome = m => { const [y, mm] = m.split('-').map(Number); const s = new Date(y, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return s.charAt(0).toUpperCase() + s.slice(1); };
   const tarefasDoMes = mes => DB.list('tasks').filter(t => T.isConteudo(t) && (t.client || '').toLowerCase() === (cliente || '').toLowerCase() && (t.date || '').startsWith(mes));
-  const feita = t => ['postado', 'aprovadas', 'approved'].includes(t.status);
+  const feita = t => ['postado', 'agendado', 'aprovadas', 'approved'].includes(t.status);
   // métricas que fazem mais sentido para cada objetivo (marcadas por padrão no painel)
   const OBJ_METRICAS = {
     'Vendas': ['cliques', 'visualizacoes', 'alcance'],
@@ -238,6 +238,7 @@
     'Educativo': ['salvos', 'alcance', 'seguidores'],
     'Humor': ['interacoes', 'compartilhamentos', 'alcance'],
     'Trend': ['alcance', 'visualizacoes', 'seguidores'],
+    'Influenciadora': ['alcance', 'visualizacoes', 'seguidores'],
   };
   const METRICAS = { seguidores: 'Seguidores ganhos no mês', alcance: 'Alcance (soma dos dias)', visualizacoes: 'Visualizações', interacoes: 'Interações', curtidas: 'Curtidas', comentarios: 'Comentários', compartilhamentos: 'Compartilhamentos', salvos: 'Salvos', cliques: 'Cliques no link do perfil' };
   const CHAVE_DIA = { alcance: 'reach', visualizacoes: 'views', interacoes: 'total_interactions', curtidas: 'likes', comentarios: 'comments', compartilhamentos: 'shares', salvos: 'saves', cliques: 'profile_links_taps' };

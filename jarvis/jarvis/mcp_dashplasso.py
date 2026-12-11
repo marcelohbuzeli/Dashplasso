@@ -23,7 +23,7 @@ db = Dashplasso(cfg)
 srv = MCPServer("dashplasso", instructions=(
     "Banco do Dashplasso (sistema de gestão da Plassô). Coleções principais: clients (clientes), "
     "tasks (kanban/calendário: conteúdos com kind='post', reuniões, follow-ups; status urgent/afazer/"
-    "pronto/aprovadas/postado; date AAAA-MM-DD; client = nome do cliente; drive = link da versão final), "
+    "planejamento/gravar/editar/pronto/aprovadas/agendado/postado; date AAAA-MM-DD; client = nome do cliente; drive = link da versão final), "
     "criacao (conteúdos criados pela IA: titulo, formato, roteiro, gancho, legenda, cta, data, status "
     "rascunho/aprovado, drive = pasta do bruto, envio = {tipo: edicao|design, em}), crm (leads), "
     "fin_lancamentos (financeiro: tipo entrada/saida, valor, data, categoria, conta, status pago/"
@@ -93,7 +93,7 @@ def dash_resumo() -> str:
         tasks = db.lista("tasks")
         posts = [t for t in tasks if (t.get("kind") or "post") == "post"
                  and not str(t.get("notes", "")).startswith("crm_")]
-        abertos = [t for t in posts if t.get("status") not in ("postado", "aprovadas", "approved")]
+        abertos = [t for t in posts if t.get("status") not in ("postado", "agendado", "aprovadas", "approved")]
         def resumir(t):
             return {"id": t.get("id"), "cliente": t.get("client"), "titulo": (t.get("headline") or t.get("title") or "")[:80],
                     "data": t.get("date"), "status": t.get("status"), "formato": t.get("format") or t.get("formato")}
@@ -254,12 +254,12 @@ def dash_atualizar(colecao: str, id: str, campos: dict | str) -> str:
 def dash_criar(colecao: str, dados: dict | str) -> str:
     """Cria um item novo. Para uma tarefa/conteúdo no kanban use colecao="tasks" com, por exemplo,
     {"client": "Carla Marques", "headline": "Reels sobre bioestimulador", "date": "2026-11-20",
-    "status": "afazer", "kind": "post", "format": "Reels"}. Devolve o id criado."""
+    "status": "planejamento", "kind": "post", "format": "Reels"}. Devolve o id criado."""
     try:
         obj = dict(json.loads(dados) if isinstance(dados, str) else dados)
         obj.setdefault("id", f"j{int(time.time() * 1000):x}")
         if colecao == "tasks":
-            obj.setdefault("status", "afazer")
+            obj.setdefault("status", "planejamento")
             obj.setdefault("isRejected", False)
             obj.setdefault("notes", "")
         bloqueio = _bloqueio_escrita(colecao)

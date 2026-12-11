@@ -430,3 +430,5 @@ button.card { font: inherit; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 .pill-post { background: rgba(167,139,250,.18); color: #cdbcff; border-color: rgba(167,139,250,.35); }
+.pill-obj { background: color-mix(in srgb, var(--obj) 16%, transparent); border-color: color-mix(in srgb, var(--obj) 42%, transparent); color: color-mix(in srgb, var(--obj) 70%, #fff); }
+.pill-agendado { background: rgba(90,170,255,.15); color: #a8d2ff; border-color: rgba(90,170,255,.38); }

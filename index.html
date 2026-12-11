@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Plassô">
 <title>Plassô | Home</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <style>.btn-trabalho{width:100%;max-width:380px;height:60px;justify-content:space-between;padding:0 8px 0 24px;font-size:16px}.btn-trabalho .play-in{width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}.agora{max-width:560px;padding:22px 22px 18px;border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.agora .ag-t{font-size:clamp(22px,5.2vw,30px);line-height:1.15;font-weight:600;letter-spacing:-.01em;margin-top:8px}.agora .ag-acts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.agora .ag-acts .btn-trabalho{flex:1;min-width:200px;max-width:none}.agora .ag-next{margin-top:14px;font-size:13px;color:var(--muted,rgba(255,255,255,.55))}.agora .ag-next b{color:inherit;font-weight:500}.prox{border:1px dashed rgba(255,255,255,.18)}.respiro{position:relative;border-radius:28px;overflow:hidden;aspect-ratio:4/5;max-height:420px;width:100%;background:#120c09;cursor:pointer;border:1px solid rgba(255,255,255,.08)}.respiro img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s ease,transform 8s ease}.respiro:hover img{transform:scale(1.03)}.respiro .rs-leg{position:absolute;left:0;right:0;bottom:0;padding:44px 18px 16px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.72));display:flex;align-items:flex-end;justify-content:space-between;gap:10px;font-size:12px;color:rgba(255,255,255,.78)}.respiro .rs-leg b{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#fff;font-weight:600;margin-bottom:3px}.respiro .rs-btn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);color:#fff;flex:0 0 auto}.respiro-mini{display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}.respiro-mini img{width:64px;height:80px;object-fit:cover;border-radius:14px}</style>
 <link rel="icon" href="assets/icons/favicon-home.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-home-32.png" sizes="32x32" type="image/png">
@@ -154,7 +154,7 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script src="assets/financas.js?v=10"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'home' });
@@ -238,7 +238,7 @@
 
   // ---------- KPIs ----------
   function renderKpis() {
-    const urg = T.conteudos().filter(t => T.status(t) === 'urgent').length;
+    const urg = T.conteudos().filter(t => T.urgente(t)).length;
     const comp = T.compromissosDoDia(hoje()).length;
     const follows = DB.list('crm').filter(l => (l.col === 'follow' || l.col === 'reuniao')).length;
     const mes = hoje().slice(0, 7);
@@ -372,10 +372,10 @@
   // ---------- empresa ----------
   function tarefasEmpresa() {
     const t0 = hoje();
-    return T.conteudos().filter(t => !['pronto', 'aprovadas', 'postado'].includes(T.status(t)) && !t.feitoNoModoTrabalho).map(t => {
+    return T.conteudos().filter(t => !['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t)) && !t.feitoNoModoTrabalho).map(t => {
       const st = T.status(t), d = t.date ? UI.dias(t0, t.date) : 99;
       let score = 20;
-      if (t.isRejected) score = 100; else if (d < 0) score = 90; else if (d === 0) score = 85; else if (st === 'urgent') score = 80; else if (d <= 3) score = 40;
+      if (t.isRejected) score = 100; else if (d < 0) score = 90; else if (d === 0) score = 85; else if (T.urgente(t)) score = 80; else if (d <= 3) score = 40;
       return { ref: t.id, origem: 'gestao', titulo: T.titulo(t), sub: [t.client, t.type, t.date ? UI.quando(t.date) : ''].filter(Boolean).join(' · '), chave: t.type || 'Conteúdo', score, rejeitado: t.isRejected };
     });
   }
@@ -452,7 +452,7 @@
     if (a.origem === 'extra') { const x = DB.get('life_extras', a.ref); if (x) { x.feitaEm = hoje(); DB.put('life_extras', x); } }
     if (a.origem === 'gestao') {
       const t = DB.get('tasks', a.ref);
-      if (t) { t.tempoGasto = (t.tempoGasto || 0) + total; t.feitoNoModoTrabalho = hoje(); if (!['pronto', 'aprovadas'].includes(t.status)) { t.status = 'pronto'; t.manuallyMovedToPronto = true; } if (t.isRejected) { t.isRejected = false; t.ajusteFeitoEm = hoje(); } DB.put('tasks', t); }
+      if (t) { t.tempoGasto = (t.tempoGasto || 0) + total; t.feitoNoModoTrabalho = hoje(); if (!['pronto', 'aprovadas', 'agendado', 'postado'].includes(t.status)) { t.status = 'pronto'; t.fase = ''; } if (t.isRejected) { t.isRejected = false; t.ajusteFeitoEm = hoje(); } DB.put('tasks', t); }
     }
     salvarS(); renderWork();
     App.toast(`${a.titulo}: ${fmtDur(total)}`, 'ok');

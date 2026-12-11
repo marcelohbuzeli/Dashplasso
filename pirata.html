@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Pirata</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <link rel="stylesheet" href="assets/pirata.css?v=1">
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
@@ -41,7 +41,7 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=15" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script src="assets/pirata-relatorio.js?v=1"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'pirata' });
@@ -132,7 +132,7 @@
 
   function criarNoKanban(p, rt) {
     const t = {
-      id: UI.T.novoId(), kind: 'post', status: 'afazer', isRejected: false, notes: '', client: p.cliente,
+      id: UI.T.novoId(), kind: 'post', status: 'planejamento', isRejected: false, notes: '', client: p.cliente,
       headline: 'Anúncio · ' + (rt.titulo || 'roteiro do Pirata'), type: 'Reels', format: 'Reels',
       roteiro: textoRoteiro(rt), observacoes: 'Gerado pelo Pirata (' + new Date(p.pedidoEm).toLocaleDateString('pt-BR') + ').', pirataId: p.id
     };

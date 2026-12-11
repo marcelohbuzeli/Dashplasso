@@ -134,13 +134,20 @@
   const iniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 
   // ---------- regras de tarefas / eventos (coleção "tasks" + "events" antigos) ----------
+  // status do conteúdo (único campo; o antigo "Momento/fase" saiu).
+  // aprovadas = automático quando o cliente aprova; agendado = automático ao agendar no Instagram;
+  // postado = automático quando o Instagram publica. Todos também podem ser escolhidos à mão.
   const STATUS = [
-    { id: 'urgent', label: 'Urgente', pill: 'pill-danger' },
-    { id: 'afazer', label: 'A fazer', pill: '' },
+    { id: 'planejamento', label: 'Planejamento', pill: '' },
+    { id: 'gravar', label: 'A gravar', pill: '' },
+    { id: 'editar', label: 'Editar / criar', pill: '' },
     { id: 'pronto', label: 'Pronto', pill: 'pill-warn' },
     { id: 'aprovadas', label: 'Aprovado', pill: 'pill-ok' },
+    { id: 'agendado', label: 'Agendado', pill: 'pill-agendado' },
     { id: 'postado', label: 'Postado', pill: 'pill-post' }
   ];
+  // status antigos (a fazer / urgente + "momento") viram os novos
+  const FASE_STATUS = { 'planejamento': 'planejamento', 'captação': 'gravar', 'captacao': 'gravar', 'edição': 'editar', 'edicao': 'editar', 'criação': 'editar', 'criacao': 'editar', 'legendas': 'editar', 'postagem / agendamento': 'editar', 'agendado': 'agendado', 'postado': 'postado' };
   const FORMATOS = ['Reels', 'Carrossel', 'Story', 'Foto Única', 'Estático', 'Vídeo'];
   const T = {
     kind(t) {
@@ -162,25 +169,28 @@
       if (f) s = 'Follow-up com ' + f[1];
       return s;
     },
-    // status efetivo (mesma regra do kanban antigo: vence em até 48h ou reprovado = urgente)
+    // status do conteúdo (os 7 de STATUS)
     status(t) {
-      if (t.status === 'postado') return 'postado';
-      if (t.status === 'aprovadas' || t.status === 'approved') return 'aprovadas';
-      if (t.status === 'pronto') return 'pronto';
-      if (t.isRejected) return 'urgent';
-      if (t.manuallyMovedToPronto) return t.status || 'afazer';
-      if (t.date) {
-        const h = (new Date(t.date + 'T23:59:59') - new Date()) / 36e5;
-        if (h <= 48) return 'urgent';
-      }
-      return t.status === 'urgent' && !t.date ? 'urgent' : 'afazer';
+      const s = t.status;
+      if (s === 'postado') return 'postado';
+      if (s === 'agendado') return 'agendado';
+      if (s === 'aprovadas' || s === 'approved') return 'aprovadas';
+      if (t.isRejected) return 'editar';          // cliente pediu ajuste: volta para edição
+      if (s === 'pronto' || s === 'planejamento' || s === 'gravar' || s === 'editar') return s;
+      return FASE_STATUS[String(t.fase || '').trim().toLowerCase()] || 'planejamento';
+    },
+    // aviso de urgência (não é status): ajuste pedido ou data em até 48h e ainda em produção
+    urgente(t) {
+      if (t.isRejected) return true;
+      if (['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t))) return false;
+      return !!t.date && (new Date(t.date + 'T23:59:59') - new Date()) / 36e5 <= 48;
     },
     // conteúdo completo = tem o link do Drive com a versão final (só esses vão para o cliente aprovar)
     completo(t) { return !!(linkOk(t.drive) || (t.midias || []).length); },
     // está com o cliente para aprovar agora
     paraCliente(t) { return T.status(t) === 'pronto' && !t.isRejected && T.completo(t); },
-    encerrado(t) { const s = T.status(t); return s === 'aprovadas' || s === 'postado'; },
-    statusInfo(id) { return STATUS.find(s => s.id === id) || STATUS[1]; },
+    encerrado(t) { const s = T.status(t); return s === 'aprovadas' || s === 'agendado' || s === 'postado'; },
+    statusInfo(id) { return STATUS.find(s => s.id === id) || STATUS[0]; },
     conteudos() { return DB.list('tasks').filter(T.isConteudo); },
     // tudo que aparece no calendário (tarefas + eventos antigos)
     itensCalendario() {

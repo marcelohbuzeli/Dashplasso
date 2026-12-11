@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Calendário</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
@@ -66,8 +66,8 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
-<script src="assets/empresa.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
+<script src="assets/empresa.js?v=20"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'calendario' });
   const { esc, T } = UI;
@@ -117,7 +117,7 @@
       const st = x._kind === 'post' ? T.statusInfo(T.status(x)) : null;
       return `<button class="item item-btn" data-open="${esc(x.id)}" data-src="${x._src}" ${x._src !== 'google' ? `data-mover="${esc(x.id)}"` : ''}>
         <div class="icon ${x._kind !== 'post' ? 'accent' : ''}"><i class="fa-solid ${k.icon}"></i></div>
-        <div class="grow"><div class="title truncate">${esc(x._titulo)}</div><div class="sub truncate">${x._kind === 'post' ? esc([x.client, x.type].filter(Boolean).join(' · ')) : k.label + (x.client ? ' · ' + esc(x.client) : '')}</div></div>
+        <div class="grow"><div class="title truncate">${esc(x._titulo)}</div><div class="sub truncate">${x._kind === 'post' ? esc([x.client, x.type, x.objetivo].filter(Boolean).join(' · ')) : k.label + (x.client ? ' · ' + esc(x.client) : '')}</div></div>
         ${st ? `<span class="pill ${st.pill}">${st.label}</span>` : `<span class="pill num">${x._hora || 'dia todo'}</span>`}
       </button>`;
     }).join('') || `<div class="empty"><i class="fa-regular fa-calendar"></i>Nada neste dia.<br><button class="btn btn-white btn-sm mt-3" onclick="Empresa.novoNoDia(sel, render)">Adicionar</button></div>`;

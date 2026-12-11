@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Criação IA</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <style>#col-lista{order:2}#col-gerar{order:1}@media(min-width:1100px){#col-lista{order:1}#col-gerar{order:2;position:sticky;top:16px}}</style>
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
@@ -65,7 +65,7 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script src="assets/briefing.js?v=2"></script>
 <script src="assets/roteiro-docx.js?v=1"></script>
 <script type="text/plain" data-app>
@@ -188,7 +188,7 @@
   function campo(id, k, v) { const x = DB.get(COL, id); if (!x) return; x[k] = v; DB.put(COL, x); if (x.taskId) sincronizarTarefa(x); }
   function sincronizarTarefa(x) {
     let t = x.taskId ? DB.get('tasks', x.taskId) : null;
-    if (!t) { t = { id: UI.T.novoId(), kind: 'post', status: 'afazer', isRejected: false, notes: '', observacoes: '' }; x.taskId = t.id; DB.put(COL, x); }
+    if (!t) { t = { id: UI.T.novoId(), kind: 'post', status: 'planejamento', isRejected: false, notes: '', observacoes: '' }; x.taskId = t.id; DB.put(COL, x); }
     Object.assign(t, {
       client: x.cliente, headline: x.titulo, type: x.formato === 'Post estático' ? 'Estático' : x.formato, date: x.data,
       roteiro: [x.gancho ? 'GANCHO: ' + x.gancho : '', x.roteiro, x.cta ? 'CTA: ' + x.cta : ''].filter(Boolean).join('\n\n'),

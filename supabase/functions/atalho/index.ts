@@ -89,6 +89,7 @@ const titulo = (t: Rec) => {
 };
 function status(t: Rec) {
   if (t.status === "postado") return "postado";
+  if (t.status === "agendado") return "agendado";
   if (t.status === "aprovadas" || t.status === "approved") return "aprovadas";
   if (t.status === "pronto") return "pronto";
   if (t.isRejected) return "urgent";
@@ -103,7 +104,7 @@ async function fila(owner: string, S: Rec | null): Promise<Item[]> {
   const t0 = hoje();
   const [tasks, casa] = await Promise.all([lista(owner, "tasks"), lista(owner, "life_casa")]);
   const empresa = tasks
-    .filter((t) => kind(t) === "post" && !["pronto", "aprovadas", "postado"].includes(status(t)) && !t.feitoNoModoTrabalho)
+    .filter((t) => kind(t) === "post" && !["pronto", "aprovadas", "agendado", "postado"].includes(status(t)) && !t.feitoNoModoTrabalho)
     .map((t) => {
       const st = status(t), d = t.date ? dias(t0, t.date) : 99;
       let score = 20;
@@ -169,7 +170,7 @@ async function concluir(owner: string, S: Rec) {
     if (t) {
       t.tempoGasto = (t.tempoGasto || 0) + total;
       t.feitoNoModoTrabalho = hoje();
-      if (!["pronto", "aprovadas"].includes(t.status)) { t.status = "pronto"; t.manuallyMovedToPronto = true; }
+      if (!["pronto", "aprovadas", "agendado", "postado"].includes(t.status)) { t.status = "pronto"; t.fase = ""; }
       if (t.isRejected) { t.isRejected = false; t.ajusteFeitoEm = hoje(); }
       await salvar(owner, "tasks", t);
     }

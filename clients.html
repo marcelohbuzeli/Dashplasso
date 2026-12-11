@@ -9,14 +9,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Clientes</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <style>
   /* calendário de conteúdos do cliente (estilo Notion) */
-  @media (min-width: 768px) { .sheet.wide:has([data-p="conteudos"]:not(.hidden)) { max-width: min(1240px, 96vw); } }
-  .ccal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
-  .ccal-head span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.45); padding: 0 6px; }
-  .ccal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-  .ccal-day { min-height: 118px; border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 5px; background: rgba(255,255,255,.02); min-width: 0; }
+  /* aba Conteúdos: quase tela cheia para os títulos caberem e organizar melhor */
+  @media (min-width: 768px) {
+    .sheet-back:has([data-p="conteudos"]:not(.hidden)) { padding: 12px; }
+    .sheet.wide:has([data-p="conteudos"]:not(.hidden)) { max-width: none; width: 100%; height: calc(100dvh - 24px); max-height: none; border-radius: 22px; }
+    .sheet.wide:has([data-p="conteudos"]:not(.hidden)) .sheet-body { flex: 1; padding-left: 24px; padding-right: 24px; }
+  }
+  .ccal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .ccal-head span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.45); padding: 0 6px; }
+  .ccal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .ccal-day { min-height: 140px; border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 5px; background: rgba(255,255,255,.02); min-width: 0; }
   .ccal-day.fora { opacity: .35; background: transparent; }
   .ccal-day.hoje { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
   .ccal-num { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,.6); padding: 0 2px; min-height: 20px; }
@@ -24,16 +29,20 @@
   .ccal-day.hoje .ccal-num b { background: var(--accent); color: var(--on-accent, #fff); border-radius: 999px; padding: 1px 7px; }
   .ccal-add { border: 0; background: none; color: inherit; opacity: 0; padding: 0 4px; font-size: 12px; cursor: pointer; }
   .ccal-day:hover .ccal-add, .ccal-add:focus-visible { opacity: .8; }
-  .ccard { display: flex; gap: 7px; align-items: center; width: 100%; text-align: left; padding: 5px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+  .ccard { display: flex; gap: 9px; align-items: center; width: 100%; text-align: left; padding: 7px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); font: inherit; color: inherit; cursor: pointer; min-width: 0; }
   .ccard:hover { border-color: var(--line-2); background: rgba(255,255,255,.1); }
   .ccard.rejeitado { border-color: rgba(255,90,110,.6); }
-  .ccard-thumb { flex: 0 0 34px; height: 42px; border-radius: 7px; overflow: hidden; background: rgba(255,255,255,.06); display: grid; place-items: center; color: rgba(255,255,255,.45); font-size: 13px; }
+  .ccard-thumb { flex: 0 0 40px; height: 50px; border-radius: 7px; overflow: hidden; background: rgba(255,255,255,.06); display: grid; place-items: center; color: rgba(255,255,255,.45); font-size: 13px; }
   .ccard-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ccard-txt { min-width: 0; flex: 1; display: block; }
-  .ccard-t { font-size: 12px; font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .ccard-s { font-size: 10.5px; color: rgba(255,255,255,.55); margin-top: 3px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .ccard-t { font-size: 13.5px; font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .ccard-s { font-size: 11.5px; color: rgba(255,255,255,.55); margin-top: 3px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
   .ccard-s .pill { font-size: 10px; padding: 1px 6px; }
   .ccal-lbl { display: none; }
+  /* dia estreito: o título ganha a largura toda (sem miniatura) */
+  .ccal-day { container-type: inline-size; }
+  @container (max-width: 175px) { .ccard-thumb { display: none; } .ccard { padding: 7px 8px; } }
+  .ccard-s .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* arrastar card para outro dia */
   .ccard[data-mover] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
   .ccard.arrastado { opacity: .3; border-style: dashed; }
@@ -89,11 +98,11 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script src="assets/integracao.js?v=11"></script>
 <script src="assets/briefing.js?v=2"></script>
 <script src="assets/financas.js?v=10"></script>
-<script src="assets/empresa.js?v=17"></script>
+<script src="assets/empresa.js?v=20"></script>
 <script src="assets/roteiro-docx.js?v=2"></script>
 <script src="assets/contrato.js?v=5"></script>
 <script type="text/plain" data-app>
@@ -116,7 +125,7 @@
     $('grid').innerHTML = arr.map(c => {
       const ts = conteudosDe(c).filter(t => (t.date || '').startsWith(mes));
       const meta = Number(c.quantidadeMes) || ts.length;
-      const feitos = ts.filter(t => ['aprovadas', 'pronto'].includes(T.status(t))).length;
+      const feitos = ts.filter(t => ['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t))).length;
       const pct = meta ? Math.min(100, Math.round(feitos * 100 / meta)) : 0;
       const prox = recebimentosDe(c).find(l => l.status === 'a_conferir');
       const atrasado = prox && prox.data < UI.hoje();
@@ -211,7 +220,7 @@
     const quadro = t => {
       const st = T.statusInfo(T.status(t)); const capa = UI.capaUrl(t); const n = (t.midias || []).length;
       return `<button class="quadro ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="sem-midia"><i class="fa-solid ${/carrossel/i.test(t.type || '') ? 'fa-images' : /reels|v[ií]deo/i.test(t.type || '') ? 'fa-film' : 'fa-image'}"></i></div>`}
-        <div class="q-top"><span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${n > 1 ? `<span class="pill"><i class="fa-solid fa-clone"></i>${n}</span>` : ''}</div>
+        <div class="q-top"><span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${Empresa.objetivoPill(t)}${n > 1 ? `<span class="pill"><i class="fa-solid fa-clone"></i>${n}</span>` : ''}</div>
         <div class="q-info"><div class="t">${esc(T.titulo(t))}</div><div class="s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}</div></div></button>`;
     };
     let gfil = 'todos', cmes = mes, vis = 'cal';
@@ -225,7 +234,7 @@
       return `<button class="ccard ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}" data-mover="${esc(t.id)}" title="${esc(T.titulo(t))}">
         <span class="ccard-thumb">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="fa-solid ${icone(t)}"></i>`}</span>
         <span class="ccard-txt"><span class="ccard-t">${esc(T.titulo(t))}</span>
-          <span class="ccard-s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}<span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span></span></span>
+          <span class="ccard-s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}<span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${Empresa.objetivoPill(t)}</span></span>
       </button>`;
     };
     const desenharCal = arr => {
@@ -252,7 +261,7 @@
       const doM = ts.filter(t => (t.date || '').startsWith(cmes));
       const arr = doM.filter(passaFiltro);
       const meta = Number(c.quantidadeMes) || 0;
-      const prontos = doM.filter(t => ['pronto', 'aprovadas', 'postado'].includes(T.status(t))).length;
+      const prontos = doM.filter(t => ['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t))).length;
       s.$('[data-mes-nome]').textContent = UI.mesNome(cmes);
       s.$('[data-mes-resumo]').textContent = `${doM.length} conteúdo${doM.length !== 1 ? 's' : ''} criado${doM.length !== 1 ? 's' : ''} no mês${meta ? ` de ${meta} do contrato` + (meta > doM.length ? ` (faltam ${meta - doM.length})` : '') : ''} · ${prontos} já pronto${prontos !== 1 ? 's' : ''}, aprovado${prontos !== 1 ? 's' : ''} ou postado${prontos !== 1 ? 's' : ''}`;
       s.$$('[data-vis] button').forEach(x => x.classList.toggle('on', x.dataset.v === vis));

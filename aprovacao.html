@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Aprovação</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
@@ -48,9 +48,9 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script src="assets/integracao.js?v=11"></script>
-<script src="assets/empresa.js?v=17"></script>
+<script src="assets/empresa.js?v=20"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'aprovacao' });
   const { esc, T } = UI;
@@ -148,7 +148,7 @@
     const ajustes = ord(all.filter(t => t.isRejected));
     const comCliente = ord(all.filter(t => T.paraCliente(t)));
     const semDrive = ord(all.filter(t => !t.isRejected && T.status(t) === 'pronto' && !T.completo(t)));
-    const producao = ord(all.filter(t => !t.isRejected && ['urgent', 'afazer'].includes(T.status(t))));
+    const producao = ord(all.filter(t => !t.isRejected && ['planejamento', 'gravar', 'editar'].includes(T.status(t))));
     const aprovados = ord(all.filter(t => T.status(t) === 'aprovadas'));
     const k = (icon, cor, l, v, h) => `<div class="card stat"><span class="label"><i class="fa-solid ${icon}" style="color:${cor}"></i>${l}</span><span class="value">${v}</span><span class="hint">${h}</span></div>`;
     $('kpis').innerHTML = k('fa-rotate-left', 'var(--danger)', 'Ajustes', ajustes.length, 'pedidos pelo cliente') + k('fa-hourglass-half', 'var(--warn)', 'Com o cliente', comCliente.length, 'aguardando aprovação') + k('fa-clapperboard', 'var(--accent)', 'Em produção', producao.length, 'para finalizar') + k('fa-circle-check', 'var(--ok)', 'Aprovados', aprovados.length, 'aguardando postar');

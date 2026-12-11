@@ -209,7 +209,7 @@ async function passo(a: Ag, igId: string): Promise<string> {
   let permalink = "";
   try { permalink = (await graph(pub.id, { fields: "permalink" })).permalink || ""; } catch { /* sem link, segue */ }
   await salvar(a.id, { status: "publicado", media_id: pub.id, permalink, erro: null });
-  await marcarTarefa(a.owner, a.task_id, { status: "postado", fase: "Postado", linkPost: permalink });
+  await marcarTarefa(a.owner, a.task_id, { status: "postado", fase: "", postadoEm: new Date().toISOString(), linkPost: permalink });
   return `publicado ${permalink}`;
 }
 
@@ -239,7 +239,7 @@ async function rodarFila(owner?: string) {
     } catch (e) {
       const msg = String((e as Error).message || e);
       await salvar(a.id, { status: "erro", erro: msg });
-      await marcarTarefa(a.owner, a.task_id, { fase: "Falhou" });
+      await marcarTarefa(a.owner, a.task_id, { status: "aprovadas", fase: "Falhou" }); // sai de "Agendado" e mostra o aviso de falha
       log.push(`${a.id}: erro: ${msg}`);
     } finally {
       await db.from("ig_agendamentos").update({ trava_ate: null }).eq("id", a.id);

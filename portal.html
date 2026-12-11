@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#060918">
 <title>Aprovação de conteúdos</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <style>
   .barras { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding-top: 8px; }
   .barras > div { flex: 1; min-width: 3px; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .85; }
@@ -85,7 +85,7 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="portal"></script>
-<script src="assets/ui.js?v=19"></script>
+<script src="assets/ui.js?v=20"></script>
 <script type="text/plain" data-app>
   const { esc, T } = UI;
   const $ = id => document.getElementById(id);
@@ -96,7 +96,7 @@
 
   const conteudos = () => DB.list('tasks').filter(t => T.isConteudo(t));
   // aprovar = pronto + com link do Drive (versão final). Sem o link, para o cliente ainda está em produção.
-  const estado = t => t.status === 'postado' ? 'postado' : (t.status === 'aprovadas' || t.status === 'approved') ? 'aprovado' : t.isRejected ? 'ajuste' : (t.status === 'pronto' && T.completo(t)) ? 'aprovar' : t.aprovRoteiro === 'enviado' ? 'roteiro' : 'producao';
+  const estado = t => t.status === 'postado' ? 'postado' : (t.status === 'aprovadas' || t.status === 'approved' || t.status === 'agendado') ? 'aprovado' : t.isRejected ? 'ajuste' : (t.status === 'pronto' && T.completo(t)) ? 'aprovar' : t.aprovRoteiro === 'enviado' ? 'roteiro' : 'producao';
   const EST = {
     roteiro: { l: 'Roteiro para aprovar', pill: 'pill-warn', c: '#ffb547' },
     aprovar: { l: 'Final para aprovar', pill: 'pill-accent', c: '#3d5bff' },
@@ -320,7 +320,7 @@
     const s = UI.sheet({ title: 'Pedir ajuste', html: `<p class="small soft">${esc(T.titulo(t))}</p><label class="field mt-3"><span>O que você quer mudar?</span><textarea class="textarea" id="m" rows="5" placeholder="Ex.: trocar a foto da capa, deixar o texto mais curto…"></textarea></label>`, foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-white" id="ok">Enviar pedido</button>' });
     s.$('#ok').onclick = async () => {
       const m = s.$('#m').value.trim(); if (!m) { App.toast('Escreva o que precisa mudar.', 'warn'); return; }
-      t.status = 'urgent'; t.isRejected = true; t.notes = 'Reprovado pelo cliente: ' + m;
+      t.status = 'urgent'; t.isRejected = true; t.notes = 'Reprovado pelo cliente: ' + m; // o banco só aceita 'urgent' vindo do portal; no painel aparece como Editar / criar
       DB.put('tasks', t); await DB.flush();
       s.close(); (depois || render)(); App.toast('Pedido de ajuste enviado.', 'ok');
     };

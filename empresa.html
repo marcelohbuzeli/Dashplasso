@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Empresa</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=13">
+<link rel="stylesheet" href="assets/ui.css?v=15">
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
@@ -55,9 +55,9 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=13" data-mode="app"></script>
-<script src="assets/ui.js?v=17"></script>
+<script src="assets/ui.js?v=20"></script>
 <script src="assets/integracao.js?v=11"></script>
-<script src="assets/empresa.js?v=17"></script>
+<script src="assets/empresa.js?v=20"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'geral' });
   const { esc, T } = UI;
@@ -126,7 +126,7 @@
     $('clientes').innerHTML = ativos.map(c => {
       const ts = T.conteudos().filter(t => (t.client || '').toLowerCase() === c.name.toLowerCase() && (t.date || '').startsWith(mes));
       const meta = Number(c.quantidadeMes) || ts.length || 0;
-      const feitos = ts.filter(t => ['aprovadas', 'pronto'].includes(T.status(t))).length;
+      const feitos = ts.filter(t => ['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t))).length;
       const pct = meta ? Math.min(100, Math.round(feitos * 100 / meta)) : 0;
       return `<a class="item" href="${UI.keepParams('clients.html?c=' + encodeURIComponent(c.id))}"><div class="icon accent">${esc(UI.iniciais(c.name))}</div><div class="grow"><div class="row-between"><span class="title truncate">${esc(c.name)}</span><span class="small muted num">${feitos}/${meta || '—'}</span></div><div class="bar mt-2"><span style="width:${pct}%"></span></div></div></a>`;
     }).join('') || '<div class="empty">Nenhum cliente ativo.</div>';
