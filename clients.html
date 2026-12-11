@@ -36,11 +36,11 @@
   .ccal-lbl { display: none; }
   /* arrastar card para outro dia */
   .ccard[data-mover] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
-  .ccard.arrastado { opacity: .35; }
+  .ccard.arrastado { opacity: .3; border-style: dashed; }
   .ccal-day.drop { outline: 2px dashed var(--accent); outline-offset: 2px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
   body.arrastando, body.arrastando * { cursor: grabbing !important; }
-  .arraste-fantasma { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; max-width: 220px; padding: 8px 12px; border-radius: 12px;
-    background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .arraste-fantasma { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; margin: 0; opacity: .95;
+    background: #1d2140 !important; border-color: var(--accent) !important; box-shadow: 0 14px 36px rgba(0,0,0,.5); transition: none; will-change: transform; }
   @media (max-width: 767px) {
     .ccal-head { display: none; }
     .ccal-grid { display: flex; flex-direction: column; }
@@ -347,9 +347,13 @@
     function ativar(x, y) {
       if (!a || a.ativo) return;
       a.ativo = true;
-      const g = document.createElement('div');
-      g.className = 'arraste-fantasma';
-      g.textContent = (a.el.querySelector('.ccard-t') || a.el).textContent.trim();
+      // cópia do próprio card, do mesmo tamanho, presa no ponto onde foi pego (como no Notion)
+      const r = a.el.getBoundingClientRect();
+      const g = a.el.cloneNode(true);
+      g.removeAttribute('data-mover'); g.removeAttribute('data-q'); g.removeAttribute('title');
+      g.classList.add('arraste-fantasma');
+      g.style.width = r.width + 'px';
+      a.dx = a.x - r.left; a.dy = a.y - r.top;
       document.body.appendChild(g);
       a.fantasma = g;
       a.el.classList.add('arrastado');
@@ -359,7 +363,7 @@
     }
     function mover(x, y) {
       if (!a || !a.ativo) return;
-      a.fantasma.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+      a.fantasma.style.transform = `translate(${x - a.dx}px, ${y - a.dy}px) rotate(2deg)`;
       a.ultY = y;
       const dia = document.elementFromPoint(x, y)?.closest('.ccal-day[data-d]') || null;
       if (a.alvo && a.alvo !== dia) a.alvo.classList.remove('drop');
