@@ -12,9 +12,9 @@
   const datalist = () => `<datalist id="dl-clientes">${nomesClientes().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
 
   // ---------- objetivo (mesmos nomes do Notion) ----------
-  const OBJETIVOS = ['Vendas', 'Conexão', 'Desejo', 'Autoridade', 'Educativo', 'Humor', 'Trend', 'Influenciadora'];
+  const OBJETIVOS = ['Vendas', 'Conexão', 'Desejo', 'Autoridade', 'Educativo', 'Humor', 'Trend', 'Influenciador'];
   // etiqueta colorida do objetivo, para bater o olho no card fechado
-  const OBJ_COR = { 'Vendas': '#3ee6a0', 'Conexão': '#ff8fb1', 'Desejo': '#ff7a59', 'Autoridade': '#7aa8ff', 'Educativo': '#5ad1e6', 'Humor': '#ffd23f', 'Trend': '#b58cff', 'Influenciadora': '#ff5fd2' };
+  const OBJ_COR = { 'Vendas': '#3ee6a0', 'Conexão': '#ff8fb1', 'Desejo': '#ff7a59', 'Autoridade': '#7aa8ff', 'Educativo': '#5ad1e6', 'Humor': '#ffd23f', 'Trend': '#b58cff', 'Influenciador': '#ff5fd2', 'Influenciadora': '#ff5fd2' };
   const objetivoPill = t => {
     if (!t.objetivo) return '';
     const c = OBJ_COR[t.objetivo] || '#c9c9d6';

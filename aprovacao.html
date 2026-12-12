@@ -35,9 +35,11 @@
 
   <div class="row mb-4" style="flex-wrap:wrap">
     <select class="select" id="f-cliente" style="width:auto;min-width:200px;flex:1 1 200px" aria-label="Filtrar por cliente"></select>
+    <button class="btn btn-ghost btn-sm" id="f-influ" aria-pressed="false"><i class="fa-solid fa-star"></i> Influenciador</button>
     <div class="row" id="acoes-cliente"></div>
   </div>
 
+  <section id="sec-influ" class="mb-4"></section>
   <section id="sec-roteiros" class="mb-4"></section>
   <section id="sec-ajustes"></section>
   <section id="sec-cliente"></section>
@@ -50,15 +52,17 @@
 <script src="assets/core.js?v=13" data-mode="app"></script>
 <script src="assets/ui.js?v=20"></script>
 <script src="assets/integracao.js?v=11"></script>
-<script src="assets/empresa.js?v=20"></script>
+<script src="assets/empresa.js?v=21"></script>
+<script src="assets/roteiro-influ.js?v=1"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'aprovacao' });
   const { esc, T } = UI;
   const $ = id => document.getElementById(id);
   const qp = new URLSearchParams(location.search);
   let cliente = qp.get('cliente') || '';
+  let soInflu = qp.get('obj') === 'influenciador';
 
-  const base = () => T.conteudos().filter(t => !cliente || (t.client || '').toLowerCase() === cliente.toLowerCase());
+  const base = () => T.conteudos().filter(t => (!cliente || (t.client || '').toLowerCase() === cliente.toLowerCase()) && (!soInflu || RoteiroInflu.ehInflu(t)));
   const ord = arr => arr.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
 
   function quadro(t) {
@@ -129,6 +133,102 @@
     };
   }
 
+  // ---------- roteiros do influenciador: PDF e link para mandar a ele ----------
+  // Os conteúdos com objetivo "Influenciador" aparecem aqui com caixinhas. "Exportar PDF" abre o documento
+  // pronto para salvar em PDF (links clicáveis). "Gerar link" cria um pacote na coleção roteiros_influ com um
+  // token longo; roteiros.html?k=<token> mostra só esses roteiros, sem login (função influ_load no Supabase).
+  const VALIDADE = 180 * 86400;
+  let marcados = null; // ids marcados (null = padrão: todos com roteiro)
+  async function urlsDe(sel) {
+    const paths = [...new Set(sel.flatMap(t => (t.referencias || []).map(r => r.path)).filter(Boolean))];
+    if (!paths.length || !App.supabase || !App.user) return {};
+    const { data, error } = await App.supabase.storage.from('referencias').createSignedUrls(paths, VALIDADE);
+    if (error || !data) throw new Error('Não deu para preparar as imagens de referência: ' + ((error && error.message) || ''));
+    return Object.fromEntries(data.filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
+  }
+  const clienteDe = sel => cliente || ([...new Set(sel.map(t => t.client).filter(Boolean))].length === 1 ? sel[0].client : '');
+  const linkPacote = p => location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + 'roteiros.html?k=' + encodeURIComponent(p.token);
+  async function copiar(txt) {
+    try { await navigator.clipboard.writeText(txt); App.toast('Link copiado. Agora é só mandar para o influenciador.', 'ok'); }
+    catch (e) { prompt('Copie o link:', txt); }
+  }
+  function renderInflu(all) {
+    const el = $('sec-influ');
+    if (!soInflu) { el.innerHTML = ''; return; }
+    const lista = ord(all.filter(t => T.status(t) !== 'postado'));
+    if (marcados) marcados = new Set([...marcados].filter(id => lista.some(t => t.id === id)));
+    const sel = () => lista.filter(t => marcados ? marcados.has(t.id) : String(t.roteiro || '').trim());
+    const pacotes = DB.list('roteiros_influ').filter(p => !p.desativado && (!cliente || (p.cliente || '').toLowerCase() === cliente.toLowerCase()))
+      .sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm))).slice(0, 6);
+    el.innerHTML = `<div class="card">
+      <div class="row-between" style="flex-wrap:wrap;gap:10px">
+        <h2 class="h2" style="margin:0"><i class="fa-solid fa-star accent-text" style="font-size:16px"></i> Roteiros do influenciador <span class="muted small" id="influ-n"></span></h2>
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" id="influ-pdf"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</button>
+          <button class="btn btn-white btn-sm" id="influ-link"><i class="fa-solid fa-link"></i> Gerar link</button>
+        </div>
+      </div>
+      <p class="small muted mt-2" style="margin-bottom:0">Marque os roteiros que vão para o influenciador. No PDF e no link as referências do card ficam clicáveis.</p>
+      ${lista.length ? `<div class="list mt-3">${lista.map(t => `<label class="item" style="cursor:pointer">
+        <input type="checkbox" data-influ="${esc(t.id)}" style="width:18px;height:18px;flex:none" ${(marcados ? marcados.has(t.id) : String(t.roteiro || '').trim()) ? 'checked' : ''}>
+        <div class="grow" style="min-width:0"><div class="title truncate">${esc(T.titulo(t))}</div>
+          <div class="sub truncate">${esc([cliente ? '' : t.client, t.type, t.date ? UI.diaMes(t.date) : '', String(t.roteiro || '').trim() ? '' : 'sem roteiro', RoteiroInflu.links(t).length + (t.referencias || []).length ? `${RoteiroInflu.links(t).length + (t.referencias || []).length} ref.` : ''].filter(Boolean).join(' · '))}</div></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-abrir-rot="${esc(t.id)}">Abrir</button>
+      </label>`).join('')}</div>` : `<div class="card empty mt-3" style="padding:18px">Nenhum conteúdo com objetivo <b>Influenciador</b>${cliente ? ' para ' + esc(cliente) : ''}. No card do conteúdo, escolha o objetivo "Influenciador".</div>`}
+      ${pacotes.length ? `<div class="eyebrow mt-4 mb-2">Links já gerados</div><div class="list">${pacotes.map(p => `<div class="item">
+        <div class="grow" style="min-width:0"><div class="title truncate">${esc([p.nome || 'Influenciador', p.cliente].filter(Boolean).join(' · '))}</div>
+          <div class="sub truncate">${(p.taskIds || []).length} roteiro(s) · ${new Date(p.criadoEm).toLocaleDateString('pt-BR')}</div></div>
+        <a class="btn btn-ghost btn-sm" href="${esc(linkPacote(p))}" target="_blank" rel="noopener">Ver</a>
+        <button class="btn btn-ghost btn-sm" data-copiar="${esc(p.id)}"><i class="fa-regular fa-copy"></i> Copiar</button>
+        <button class="btn btn-ghost btn-sm" data-desativar="${esc(p.id)}" title="O link para de funcionar">Desativar</button>
+      </div>`).join('')}</div>` : ''}
+    </div>`;
+    const conta = () => { const n = sel().length; $('influ-n').textContent = `${n} marcado${n === 1 ? '' : 's'}`; };
+    conta();
+    el.querySelectorAll('[data-influ]').forEach(c => c.onchange = () => {
+      if (!marcados) marcados = new Set(sel().map(t => t.id));
+      c.checked ? marcados.add(c.dataset.influ) : marcados.delete(c.dataset.influ);
+      conta();
+    });
+    el.querySelectorAll('[data-abrir-rot]').forEach(b => b.onclick = e => { e.preventDefault(); Empresa.editarConteudo(b.dataset.abrirRot, {}, render); });
+    el.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiar(linkPacote(DB.get('roteiros_influ', b.dataset.copiar))));
+    el.querySelectorAll('[data-desativar]').forEach(b => b.onclick = () => {
+      if (!confirm('Desativar este link? Quem tiver o link não vai mais conseguir abrir os roteiros.')) return;
+      DB.put('roteiros_influ', { ...DB.get('roteiros_influ', b.dataset.desativar), desativado: true }); render();
+    });
+    $('influ-pdf').onclick = async () => {
+      const s = sel(); if (!s.length) { App.toast('Marque pelo menos um roteiro.', 'warn'); return; }
+      // a janela abre já no clique (senão o navegador bloqueia), depois recebe o documento
+      const w = window.open('', '_blank');
+      if (!w) { App.toast('O navegador bloqueou a janela. Libere pop-ups para este site.', 'err'); return; }
+      w.document.write('<p style="font:16px system-ui;padding:24px">Montando os roteiros…</p>');
+      let urls = {};
+      try { urls = await urlsDe(s); } catch (e) { App.toast(e.message, 'warn'); }
+      w.document.open(); w.document.write(RoteiroInflu.documento({ cliente: clienteDe(s), roteiros: s, urls })); w.document.close();
+    };
+    $('influ-link').onclick = () => {
+      const s = sel(); if (!s.length) { App.toast('Marque pelo menos um roteiro.', 'warn'); return; }
+      if (!App.configured || !App.supabase || !App.user) { App.toast('O link só funciona com o banco ligado (fora do modo local).', 'err'); return; }
+      const sh = UI.sheet({
+        title: 'Link para o influenciador',
+        html: `<p class="small soft" style="margin-top:0">${s.length} roteiro(s) de ${esc(clienteDe(s) || 'vários clientes')}. O link é só de leitura e mostra o roteiro, a legenda e as referências. Se você editar o roteiro depois, o link já mostra a versão nova.</p>
+          <label class="field"><span>Nome do influenciador (opcional)</span><input class="input" id="influ-nome" placeholder="Ex.: Ana Souza"></label>`,
+        foot: '<button class="btn btn-white" id="influ-criar"><i class="fa-solid fa-link"></i> Criar e copiar link</button>'
+      });
+      const ok = document.getElementById('influ-criar');
+      ok.onclick = async () => {
+        ok.disabled = true;
+        try {
+          const urls = await urlsDe(s);
+          const p = DB.put('roteiros_influ', { id: App.uid('ri_'), token: App.randomToken(32), cliente: clienteDe(s), nome: document.getElementById('influ-nome').value.trim(), taskIds: s.map(t => t.id), urls, criadoEm: new Date().toISOString(), ate: new Date(Date.now() + VALIDADE * 1000).toISOString() });
+          sh.close(); render();
+          await copiar(linkPacote(p));
+          if (navigator.share && /iPhone|iPad|Android/i.test(navigator.userAgent)) navigator.share({ title: 'Roteiros', url: linkPacote(p) }).catch(() => {});
+        } catch (e) { App.toast(e.message, 'err'); ok.disabled = false; }
+      };
+    };
+  }
+
   function render() {
     const nomes = [...new Set(T.conteudos().map(t => t.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     $('f-cliente').innerHTML = '<option value="">Todos os clientes</option>' + nomes.map(n => `<option ${n === cliente ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -144,6 +244,8 @@
       };
     }
     const all = base();
+    const fb = $('f-influ'); fb.classList.toggle('btn-white', soInflu); fb.classList.toggle('btn-ghost', !soInflu); fb.setAttribute('aria-pressed', soInflu);
+    renderInflu(all);
     renderRoteiros(all);
     const ajustes = ord(all.filter(t => t.isRejected));
     const comCliente = ord(all.filter(t => T.paraCliente(t)));
@@ -161,7 +263,12 @@
     $('sec-semdrive').style.display = semDrive.length ? '' : 'none';
     document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => Empresa.preview(b.dataset.q, render));
   }
-  $('f-cliente').addEventListener('change', e => { cliente = e.target.value; render(); });
+  $('f-cliente').addEventListener('change', e => { cliente = e.target.value; marcados = null; render(); });
+  $('f-influ').onclick = () => {
+    soInflu = !soInflu; marcados = null;
+    const u = new URL(location.href); soInflu ? u.searchParams.set('obj', 'influenciador') : u.searchParams.delete('obj'); history.replaceState(null, '', u);
+    render();
+  };
   render();
   if (qp.get('t')) Empresa.preview(qp.get('t'), render);
 </script>
