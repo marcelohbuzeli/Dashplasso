@@ -155,11 +155,11 @@
     };
   }
   function renderRoteiros(all) {
-    const pend = all.filter(t => t.aprovRoteiro === 'enviado').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
-    const resp = all.filter(t => ['ajuste', 'aprovado'].includes(t.aprovRoteiro) && estado(t) === 'producao').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+    const pend = all.filter(t => t.aprovRoteiro === 'enviado').sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (T.hora(a) || '99').localeCompare(T.hora(b) || '99'));
+    const resp = all.filter(t => ['ajuste', 'aprovado'].includes(t.aprovRoteiro) && estado(t) === 'producao').sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (T.hora(a) || '99').localeCompare(T.hora(b) || '99'));
     $('rot-topo').innerHTML = pend.length > 1 ? `<div class="card card-tight row-between mb-3" style="flex-wrap:wrap;gap:10px"><span class="small">${pend.length} roteiros esperando sua leitura. Leia com calma: depois da aprovação a gente grava.</span><button class="btn btn-ghost btn-sm" id="rot-todos"><i class="fa-solid fa-check-double"></i> Aprovar todos</button></div>` : '';
     const card = (t, pill) => `<article class="card card-lg">
-        <div class="row-between" style="align-items:flex-start"><div style="min-width:0"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) : ''}</div><h2 class="h2 mt-1">${esc(T.titulo(t))}</h2></div>${pill}</div>
+        <div class="row-between" style="align-items:flex-start"><div style="min-width:0"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) + (T.hora(t) ? ' às ' + T.hora(t) : '') : ''}</div><h2 class="h2 mt-1">${esc(T.titulo(t))}</h2></div>${pill}</div>
         ${corpoRoteiro(t, true)}
       </article>`;
     $('rot-lista').innerHTML = (pend.map(t => card(t, '<span class="pill pill-warn" style="flex-shrink:0">Para aprovar</span>')).join('') || '<div class="card empty"><i class="fa-solid fa-mug-hot"></i>Nenhum roteiro esperando você agora.</div>')
@@ -184,15 +184,15 @@
   }
 
   function renderAprovar(arr) {
-    const aprovados = conteudos().filter(t => estado(t) === 'aprovado').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+    const aprovados = conteudos().filter(t => estado(t) === 'aprovado').sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (T.hora(a) || '99').localeCompare(T.hora(b) || '99'));
     $('lista').innerHTML = arr.map(t => `<article class="card card-lg">
-        <div class="row-between" style="align-items:flex-start"><div style="min-width:0"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) : ''}</div><h2 class="h2 mt-1">${esc(T.titulo(t))}</h2></div><span class="pill pill-accent" style="flex-shrink:0">Para aprovar</span></div>
+        <div class="row-between" style="align-items:flex-start"><div style="min-width:0"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) + (T.hora(t) ? ' às ' + T.hora(t) : '') : ''}</div><h2 class="h2 mt-1">${esc(T.titulo(t))}</h2></div><span class="pill pill-accent" style="flex-shrink:0">Para aprovar</span></div>
         ${corpo(t, true)}
       </article>`).join('') || '<div class="card empty"><i class="fa-solid fa-mug-hot"></i>Nada para aprovar agora.<br><button class="btn btn-white btn-sm mt-3" data-ir-cal>Ver o calendário da semana</button></div>';
     // aprovados ficam por último, só com o botão de baixar
     if (aprovados.length) $('lista').innerHTML += `<div class="eyebrow mt-4">Aprovados · prontos para baixar</div>` + aprovados.map(t => { const capa = UI.capaUrl(t); return `<article class="card card-tight row" style="gap:12px;align-items:center">
         ${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()" style="width:56px;height:70px;object-fit:cover;border-radius:8px;flex-shrink:0">` : ''}
-        <div style="min-width:0;flex:1"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) : ''}</div><div style="font-weight:600">${esc(T.titulo(t))}</div></div>
+        <div style="min-width:0;flex:1"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) + (T.hora(t) ? ' às ' + T.hora(t) : '') : ''}</div><div style="font-weight:600">${esc(T.titulo(t))}</div></div>
         <div style="flex-shrink:0">${UI.botoesBaixar(t) || (UI.linkOk(t.drive) ? `<a class="btn btn-white" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i> Baixar</a>` : '<span class="pill pill-ok">Aprovado</span>')}</div>
       </article>`; }).join('');
     const ir = $('lista').querySelector('[data-ir-cal]'); if (ir) ir.onclick = () => { aba = 'cal'; render(); };
@@ -227,7 +227,7 @@
 
   function render() {
     const all = conteudos();
-    const para = all.filter(t => estado(t) === 'aprovar').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+    const para = all.filter(t => estado(t) === 'aprovar').sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (T.hora(a) || '99').localeCompare(T.hora(b) || '99'));
     const cont = k => all.filter(t => estado(t) === k).length;
     const rotPend = all.filter(t => t.aprovRoteiro === 'enviado').length;
     const temRot = all.some(t => t.aprovRoteiro);

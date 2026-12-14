@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="assets/ui.css?v=15">
 <style>
   /* calendário de conteúdos do cliente (estilo Notion) */
+  .ccard-h { color: #9fe0b0; font-weight: 600; font-size: 12px; white-space: nowrap; }
   /* aba Conteúdos: quase tela cheia para os títulos caberem e organizar melhor */
   @media (min-width: 768px) {
     .sheet-back:has([data-p="conteudos"]:not(.hidden)) { padding: 12px; }
@@ -99,7 +100,7 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=15" data-mode="app"></script>
 <script src="assets/ui.js?v=20"></script>
-<script src="assets/integracao.js?v=11"></script>
+<script src="assets/integracao.js?v=12"></script>
 <script src="assets/briefing.js?v=2"></script>
 <script src="assets/financas.js?v=10"></script>
 <script src="assets/empresa.js?v=20"></script>
@@ -146,7 +147,7 @@
 
   function novoCliente() { Integracao.abrirConversao(null, r => { render(); abrirCliente(r.client.id); }); }
 
-  function abrirCliente(id) {
+  function abrirCliente(id, aba) {
     const c = DB.get('clients', id); if (!c) return;
     let ts = conteudosDe(c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const doMes = ts.filter(t => (t.date || '').startsWith(mes));
@@ -187,6 +188,7 @@
             <button class="btn btn-white btn-sm" data-act="gerar-contrato"><i class="fa-solid fa-file-signature"></i> Gerar contrato</button>
             <button class="btn btn-ghost btn-sm" data-act="renovar"><i class="fa-solid fa-rotate"></i> Renovar</button>
             ${c.status !== 'encerrado' ? '<button class="btn btn-ghost btn-sm" data-act="encerrar"><i class="fa-solid fa-ban"></i> Encerrar contrato</button>' : ''}
+            <button class="btn btn-ghost btn-sm" data-act="backup"><i class="fa-solid fa-download"></i> Baixar backup</button>
             <button class="btn btn-danger btn-sm" data-act="excluir"><i class="fa-solid fa-trash"></i> Excluir cliente</button>
           </div>
         </div>
@@ -215,25 +217,28 @@
         </div>`,
       foot: '<button class="btn btn-ghost" data-close>Fechar</button><button class="btn btn-white" data-save>Salvar</button>'
     });
-    s.$$('[data-t]').forEach(b => b.onclick = () => { s.$$('[data-t]').forEach(x => x.classList.toggle('on', x === b)); s.$$('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== b.dataset.t)); });
+    let abaAtual = 'contrato';
+    s.$$('[data-t]').forEach(b => b.onclick = () => { abaAtual = b.dataset.t; s.$$('[data-t]').forEach(x => x.classList.toggle('on', x === b)); s.$$('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== b.dataset.t)); });
     // galeria de conteúdos (quadros do mesmo tamanho)
     const quadro = t => {
       const st = T.statusInfo(T.status(t)); const capa = UI.capaUrl(t); const n = (t.midias || []).length;
       return `<button class="quadro ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="sem-midia"><i class="fa-solid ${/carrossel/i.test(t.type || '') ? 'fa-images' : /reels|v[ií]deo/i.test(t.type || '') ? 'fa-film' : 'fa-image'}"></i></div>`}
         <div class="q-top"><span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${Empresa.objetivoPill(t)}${n > 1 ? `<span class="pill"><i class="fa-solid fa-clone"></i>${n}</span>` : ''}</div>
-        <div class="q-info"><div class="t">${esc(T.titulo(t))}</div><div class="s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}</div></div></button>`;
+        <div class="q-info"><div class="t">${esc(T.titulo(t))}</div><div class="s">${esc([t.type, t.date ? UI.diaMes(t.date) : '', T.hora(t)].filter(Boolean).join(' · '))}</div></div></button>`;
     };
     let gfil = 'todos', cmes = mes, vis = 'cal';
     try { vis = localStorage.getItem('cli_conteudos_vis') === 'gal' ? 'gal' : 'cal'; } catch (e) {}
-    const reabrir = () => { s.close(); render(); abrirCliente(id); };
+    const reabrir = () => { s.close(); render(); abrirCliente(id, abaAtual); };
     const icone = t => /carrossel/i.test(t.type || '') ? 'fa-images' : /reels|v[ií]deo/i.test(t.type || '') ? 'fa-film' : 'fa-image';
     const passaFiltro = t => gfil === 'todos' || (gfil === 'ajuste' ? t.isRejected : !t.isRejected && T.status(t) === gfil);
     // card horizontal do calendário: miniatura + headline + tipo/data + status
+    const horaDe = t => T.hora(t) || '';
+    const porHora = (a, b) => (horaDe(a) || '99:99').localeCompare(horaDe(b) || '99:99');
     const ccard = t => {
       const st = T.statusInfo(T.status(t)); const capa = UI.capaUrl(t);
       return `<button class="ccard ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}" data-mover="${esc(t.id)}" title="${esc(T.titulo(t))}">
         <span class="ccard-thumb">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="fa-solid ${icone(t)}"></i>`}</span>
-        <span class="ccard-txt"><span class="ccard-t">${esc(T.titulo(t))}</span>
+        <span class="ccard-txt"><span class="ccard-t">${horaDe(t) ? `<b class="ccard-h"><i class="fa-regular fa-clock"></i> ${esc(horaDe(t))}</b> ` : ''}${esc(T.titulo(t))}</span>
           <span class="ccard-s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}<span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${Empresa.objetivoPill(t)}</span></span>
       </button>`;
     };
@@ -246,7 +251,7 @@
       let html = '<div class="ccal-head">' + ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => `<span>${d}</span>`).join('') + '</div><div class="ccal-grid">';
       for (let i = 0; i < total; i++) {
         const d = new Date(y, m - 1, 1 - offset + i), iso = d.toLocaleDateString('sv-SE'), fora = iso.slice(0, 7) !== cmes;
-        const itens = fora ? [] : (porDia[iso] || []);
+        const itens = fora ? [] : (porDia[iso] || []).slice().sort(porHora);
         html += `<div data-d="${iso}" class="ccal-day ${fora ? 'fora' : ''} ${iso === hoje ? 'hoje' : ''} ${itens.length ? '' : 'vazio'}">
           <div class="ccal-num"><b>${d.getDate()}</b><span class="ccal-lbl">${UI.diaSemana(iso)}, ${UI.diaMes(iso)}</span>${fora ? '' : `<button class="ccal-add" data-novo="${iso}" aria-label="Novo conteúdo em ${UI.diaMes(iso)}"><i class="fa-solid fa-plus"></i></button>`}</div>
           ${itens.map(ccard).join('')}</div>`;
@@ -259,7 +264,7 @@
     };
     const drawGal = () => {
       const doM = ts.filter(t => (t.date || '').startsWith(cmes));
-      const arr = doM.filter(passaFiltro);
+      const arr = doM.filter(passaFiltro).sort((a, b) => (b.date || '').localeCompare(a.date || '') || porHora(a, b));
       const meta = Number(c.quantidadeMes) || 0;
       const prontos = doM.filter(t => ['pronto', 'aprovadas', 'agendado', 'postado'].includes(T.status(t))).length;
       s.$('[data-mes-nome]').textContent = UI.mesNome(cmes);
@@ -291,6 +296,7 @@
     s.$$('[data-vis] button').forEach(b => b.onclick = () => { vis = b.dataset.v; try { localStorage.setItem('cli_conteudos_vis', vis); } catch (e) {} drawGal(); });
     s.$$('[data-gfil] button').forEach(b => b.onclick = () => { gfil = b.dataset.g; s.$$('[data-gfil] button').forEach(x => x.classList.toggle('on', x === b)); drawGal(); });
     drawGal();
+    if (aba && aba !== 'contrato') { const bt = s.$(`[data-t="${aba}"]`); if (bt) bt.click(); }
     Briefing.ligarEditor(s, () => DB.get('clients', id));
 
     s.$('[data-save]').onclick = async () => {
@@ -331,7 +337,7 @@
       const texto = `Olá, ${atual.name}! Seus conteúdos estão prontos para aprovação 🎬\n\nÉ só abrir o link, conferir e aprovar (ou pedir ajuste):\n${Integracao.portalUrl(atual)}`;
       window.open(Integracao.whatsappLink(atual, texto), '_blank');
     });
-    act('novo-conteudo', () => Empresa.editarConteudo(null, { client: c.name }, () => { s.close(); render(); abrirCliente(id); }));
+    act('novo-conteudo', () => Empresa.editarConteudo(null, { client: c.name }, () => { s.close(); render(); abrirCliente(id, abaAtual); }));
     act('gerar-contrato', () => Contrato.abrir(id));
     act('renovar', () => {
       const r = UI.sheet({ title: 'Renovar contrato', html: '<label class="field"><span>Por quantos meses?</span><input class="input" type="number" min="1" id="m" value="6"></label><p class="muted small mt-2">Os novos recebimentos entram no Financeiro depois do último já lançado.</p>', foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-white" id="ok">Renovar</button>' });
@@ -341,9 +347,12 @@
       const r = UI.sheet({ title: 'Encerrar contrato', html: `<label class="field"><span>Encerrar a partir de</span><input class="input" type="date" id="d" value="${UI.hoje()}"></label><p class="muted small mt-2">Os recebimentos ainda não confirmados a partir desta data são cancelados no Financeiro.</p>`, foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-danger" id="ok">Encerrar</button>' });
       r.$('#ok').onclick = () => { const d = r.$('#d').value; if (!d) return; const n = Integracao.encerrarCliente(id, d); r.close(); s.close(); render(); App.toast(`Contrato encerrado. ${n} recebimentos cancelados.`, 'ok'); };
     });
+    act('backup', () => { Integracao.baixarBackup(id) ? App.toast('Backup baixado.', 'ok') : App.toast('Cliente não encontrado.', 'warn'); });
     act('excluir', () => {
-      const r = UI.sheet({ title: 'Excluir cliente', html: `<p class="small soft">Isso apaga o cadastro de <b>${esc(c.name)}</b>. Conteúdos e lançamentos financeiros continuam guardados. Para confirmar, digite o nome do cliente:</p><input class="input mt-3" id="n" autocomplete="off">`, foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-danger" id="ok">Excluir</button>' });
-      r.$('#ok').onclick = () => { if (r.$('#n').value.trim().toLowerCase() !== c.name.trim().toLowerCase()) { App.toast('O nome não confere.', 'warn'); return; } DB.remove('clients', id); r.close(); s.close(); render(); App.toast('Cliente excluído.', 'ok'); };
+      const rs = Integracao.resumoDoCliente(id) || { conteudos: 0, financeiro: 0, outros: 0 };
+      const r = UI.sheet({ title: 'Excluir cliente', html: `<p class="small soft">Isso apaga <b>${esc(c.name)}</b> e <b>tudo</b> dele: ${rs.conteudos} conteúdo(s), ${rs.financeiro} lançamento(s) não pago(s) do financeiro (os já pagos ficam), legendas, roteiros, pesquisas e imagens de referência. <b>Não dá para desfazer.</b></p><button class="btn btn-ghost btn-sm mt-3" id="bk"><i class="fa-solid fa-download"></i> Baixar backup antes</button><p class="small soft mt-3">Para confirmar, digite o nome do cliente:</p><input class="input mt-2" id="n" autocomplete="off">`, foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-danger" id="ok">Excluir tudo</button>' });
+      r.$('#bk').onclick = () => { Integracao.baixarBackup(id); App.toast('Backup baixado.', 'ok'); };
+      r.$('#ok').onclick = async () => { if (r.$('#n').value.trim().toLowerCase() !== c.name.trim().toLowerCase()) { App.toast('O nome não confere.', 'warn'); return; } r.$('#ok').disabled = true; await Integracao.excluirClienteCompleto(id); r.close(); s.close(); render(); App.toast('Cliente e todos os dados dele foram apagados.', 'ok'); };
     });
   }
 

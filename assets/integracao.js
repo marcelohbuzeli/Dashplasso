@@ -171,5 +171,66 @@
     return 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texto);
   }
 
-  window.Integracao = { converterLead, gerarRecebimentos, encerrarCliente, renovarContrato, abrirConversao, portalUrl, ensurePortalToken, whatsappLink, addMonths };
+  // ---------- apagar cliente de verdade / backup ----------
+  const norm = x => String(x || '').trim().toLowerCase();
+  // tudo que pertence ao cliente (o vínculo com os conteúdos é pelo NOME, igual ao portal)
+  function dadosDoCliente(clientId) {
+    const c = DB.get('clients', clientId); if (!c) return null;
+    const n = norm(c.name);
+    const doNome = col => DB.list(col).filter(x => norm(x.client || x.cliente) === n);
+    return {
+      cliente: c,
+      conteudos: doNome('tasks'),
+      legendas: doNome('legendas'),
+      roteirosInfluenciador: doNome('roteiros_influ'),
+      pirata: doNome('pirata'),
+      relatoriosInstagram: doNome('ig_relatorios'),
+      financeiro: DB.list('fin_lancamentos').filter(l => l.status !== 'pago' && (l.clienteId === clientId || String(l.grupoId || '') === 'contrato_' + clientId))
+    };
+  }
+  function resumoDoCliente(clientId) {
+    const d = dadosDoCliente(clientId); if (!d) return null;
+    return { conteudos: d.conteudos.length, financeiro: d.financeiro.length, outros: d.legendas.length + d.roteirosInfluenciador.length + d.pirata.length + d.relatoriosInstagram.length };
+  }
+  // baixa um arquivo .json com tudo do cliente (para mandar ou guardar)
+  function baixarBackup(clientId) {
+    const d = dadosDoCliente(clientId); if (!d) return false;
+    const { portalToken, ...cli } = d.cliente;
+    const out = { geradoEm: new Date().toISOString(), ...d, cliente: cli };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'backup-' + norm(d.cliente.name).normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') + '-' + todayISO() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return true;
+  }
+  // apaga o cliente e TUDO ligado a ele: conteúdos, legendas, roteiros, pirata, relatórios, financeiro,
+  // imagens de referência e agendamentos do Instagram
+  async function excluirClienteCompleto(clientId) {
+    const d = dadosDoCliente(clientId); if (!d) return null;
+    const n = norm(d.cliente.name);
+    const ids = new Set(d.conteudos.map(t => String(t.id)));
+    const caminhos = d.conteudos.flatMap(t => (t.referencias || []).map(r => r && r.path).filter(Boolean));
+    DB.removeWhere('tasks', x => norm(x.client) === n);
+    ['legendas', 'roteiros_influ', 'pirata', 'ig_relatorios'].forEach(col => DB.removeWhere(col, x => norm(x.cliente) === n));
+    DB.removeWhere('fin_lancamentos', l => l.status !== 'pago' && (l.clienteId === clientId || String(l.grupoId || '') === 'contrato_' + clientId));
+    DB.remove('clients', clientId);
+    try {
+      const sb = App.supabase;
+      if (sb && App.user) {
+        if (caminhos.length) await sb.storage.from('referencias').remove(caminhos);
+        if (ids.size) {
+          const { data } = await sb.from('ig_agendamentos').select('id,midias').in('task_id', [...ids]);
+          const ag = data || [];
+          const midias = ag.flatMap(a => a.midias || []);
+          if (midias.length) await sb.storage.from('postagens').remove(midias);
+          if (ag.length) await sb.from('ig_agendamentos').delete().in('id', ag.map(a => a.id));
+        }
+      }
+    } catch (e) { console.warn('Limpeza de arquivos do cliente:', e); }
+    return { conteudos: d.conteudos.length, financeiro: d.financeiro.length };
+  }
+
+  window.Integracao = { converterLead, gerarRecebimentos, encerrarCliente, renovarContrato, abrirConversao, portalUrl, ensurePortalToken, whatsappLink, addMonths, resumoDoCliente, baixarBackup, excluirClienteCompleto };
 })();
