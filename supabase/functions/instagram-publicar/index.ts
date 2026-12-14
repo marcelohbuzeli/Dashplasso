@@ -15,8 +15,8 @@
 //   { modo: "versao" }                   -> (logado) diz o que esta versão sabe fazer (drive: vídeo direto do Drive).
 //
 // Vídeo direto do Drive: em vez de um caminho do Storage (limite de 50 MB), a mídia do reel pode ser "drive:<id do arquivo>".
-// Na hora de publicar, a função baixa do Drive (arquivo "Qualquer pessoa com o link") e ENVIA o stream direto ao Instagram
-// (upload resumable), sem guardar nada. O limite passa a ser o do Instagram (LIMITE_META).
+// Na hora de publicar, o Instagram busca o vídeo direto no Drive (arquivo "Qualquer pessoa com o link"), sem guardar nada
+// no Supabase. O limite passa a ser o do Instagram (LIMITE_META).
 // Nesta função o "Verify JWT" fica DESLIGADO (o cron chama sem login);
 // os modos que mexem em arquivos ou na conta conferem o login aqui dentro.
 
@@ -170,19 +170,15 @@ async function abrirDrive(id: string) {
   return { r, tam };
 }
 
-// cria o contêiner do reel e envia o vídeo do Drive direto ao Instagram, sem passar pelo Storage
+// cria o contêiner do reel apontando para o vídeo no Drive: o próprio Instagram busca o arquivo (sem Storage e sem
+// passar pela função). Testado: o upload resumable direto recusava o arquivo, já o link do Drive funciona.
 async function reelDoDrive(igId: string, id: string, legenda: string): Promise<string> {
-  const { r, tam } = await abrirDrive(id);
-  const c = await graph(`${igId}/media`, { media_type: "REELS", upload_type: "resumable", caption: legenda, share_to_feed: "true" }, "POST");
-  const up = await fetch(`https://rupload.facebook.com/ig-api-upload/v23.0/${c.id}`, {
-    method: "POST",
-    headers: { Authorization: `OAuth ${TOKEN}`, offset: "0", file_size: String(tam), "Content-Length": String(tam) },
-    body: r.body,
-    // @ts-ignore: stream no corpo da requisição
-    duplex: "half",
-  });
-  const uj = await up.json().catch(() => ({}));
-  if (!up.ok || uj.success === false) throw new Error(`O envio do vídeo ao Instagram falhou: ${uj.debug_info?.message || uj.error?.message || up.status}`);
+  const { r } = await abrirDrive(id); // confere acesso e tamanho (limite do Instagram) antes de pedir
+  await r.body!.cancel();
+  const c = await graph(`${igId}/media`, {
+    media_type: "REELS", video_url: `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`,
+    caption: legenda, share_to_feed: "true",
+  }, "POST");
   return c.id as string;
 }
 
