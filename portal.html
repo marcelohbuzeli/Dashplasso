@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="assets/ui.css?v=15">
 <style>
+.pill-agend{background:rgba(56,189,248,.16);color:#9adbff;border-color:rgba(56,189,248,.4)}
   .barras { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding-top: 8px; }
   .barras > div { flex: 1; min-width: 3px; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .85; }
   .barras > div:hover { opacity: 1; }
@@ -96,13 +97,14 @@
 
   const conteudos = () => DB.list('tasks').filter(t => T.isConteudo(t));
   // aprovar = pronto + com link do Drive (versão final). Sem o link, para o cliente ainda está em produção.
-  const estado = t => t.status === 'postado' ? 'postado' : (t.status === 'aprovadas' || t.status === 'approved' || t.status === 'agendado') ? 'aprovado' : t.isRejected ? 'ajuste' : (t.status === 'pronto' && T.completo(t)) ? 'aprovar' : t.aprovRoteiro === 'enviado' ? 'roteiro' : 'producao';
+  const estado = t => t.status === 'postado' ? 'postado' : t.status === 'agendado' ? 'agendado' : (t.status === 'aprovadas' || t.status === 'approved') ? 'aprovado' : t.isRejected ? 'ajuste' : (t.status === 'pronto' && T.completo(t)) ? 'aprovar' : t.aprovRoteiro === 'enviado' ? 'roteiro' : 'producao';
   const EST = {
     roteiro: { l: 'Roteiro para aprovar', pill: 'pill-warn', c: '#ffb547' },
     aprovar: { l: 'Final para aprovar', pill: 'pill-accent', c: '#3d5bff' },
     ajuste: { l: 'Ajuste pedido', pill: 'pill-danger', c: '#ff5a6e' },
     producao: { l: 'Em produção', pill: '', c: '#8b93a7' },
     aprovado: { l: 'Aprovado', pill: 'pill-ok', c: '#2bd47d' },
+    agendado: { l: 'Agendado', pill: 'pill-agend', c: '#38bdf8' },
     postado: { l: 'Postado', pill: 'pill-post', c: '#a78bfa' }
   };
   const inicioSemana = iso => UI.addDias(iso, -new Date(iso + 'T12:00').getDay()); // domingo
@@ -120,8 +122,9 @@
       <div class="wrap-row mt-4">
         ${podeVer && UI.linkOk(t.drive) && !(t.midias || []).length ? `<a class="btn btn-ghost" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-brands fa-google-drive"></i> Ver material</a>` : ''}
         ${e === 'aprovar' ? `<button class="btn btn-white" data-ok="${esc(t.id)}"><i class="fa-solid fa-check"></i> Aprovar</button><button class="btn btn-ghost" data-adj="${esc(t.id)}"><i class="fa-solid fa-pen"></i> Pedir ajuste</button>` : ''}
-        ${e === 'aprovado' || e === 'postado' ? UI.botoesBaixar(t) : ''}
+        ${e === 'aprovado' || e === 'agendado' || e === 'postado' ? UI.botoesBaixar(t) : ''}
         ${e === 'aprovado' ? '<span class="small muted"><i class="fa-solid fa-circle-check"></i> Aprovado</span>' : ''}
+        ${e === 'agendado' ? '<span class="small muted"><i class="fa-solid fa-clock"></i> Aprovado e agendado para publicação</span>' : ''}
         ${e === 'postado' ? '<span class="small muted"><i class="fa-solid fa-paper-plane"></i> Já postado</span>' : ''}
       </div>`;
   }
@@ -184,16 +187,16 @@
   }
 
   function renderAprovar(arr) {
-    const aprovados = conteudos().filter(t => estado(t) === 'aprovado').sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (T.hora(a) || '99').localeCompare(T.hora(b) || '99'));
+    const aprovados = conteudos().filter(t => ['aprovado', 'agendado'].includes(estado(t))).sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (T.hora(a) || '99').localeCompare(T.hora(b) || '99'));
     $('lista').innerHTML = arr.map(t => `<article class="card card-lg">
         <div class="row-between" style="align-items:flex-start"><div style="min-width:0"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) + (T.hora(t) ? ' às ' + T.hora(t) : '') : ''}</div><h2 class="h2 mt-1">${esc(T.titulo(t))}</h2></div><span class="pill pill-accent" style="flex-shrink:0">Para aprovar</span></div>
         ${corpo(t, true)}
       </article>`).join('') || '<div class="card empty"><i class="fa-solid fa-mug-hot"></i>Nada para aprovar agora.<br><button class="btn btn-white btn-sm mt-3" data-ir-cal>Ver o calendário da semana</button></div>';
     // aprovados ficam por último, só com o botão de baixar
-    if (aprovados.length) $('lista').innerHTML += `<div class="eyebrow mt-4">Aprovados · prontos para baixar</div>` + aprovados.map(t => { const capa = UI.capaUrl(t); return `<article class="card card-tight row" style="gap:12px;align-items:center">
+    if (aprovados.length) $('lista').innerHTML += `<div class="eyebrow mt-4">Aprovados e agendados · prontos para baixar</div>` + aprovados.map(t => { const capa = UI.capaUrl(t); return `<article class="card card-tight row" style="gap:12px;align-items:center">
         ${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()" style="width:56px;height:70px;object-fit:cover;border-radius:8px;flex-shrink:0">` : ''}
         <div style="min-width:0;flex:1"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) + (T.hora(t) ? ' às ' + T.hora(t) : '') : ''}</div><div style="font-weight:600">${esc(T.titulo(t))}</div></div>
-        <div style="flex-shrink:0">${UI.botoesBaixar(t) || (UI.linkOk(t.drive) ? `<a class="btn btn-white" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i> Baixar</a>` : '<span class="pill pill-ok">Aprovado</span>')}</div>
+        <div style="flex-shrink:0">${UI.botoesBaixar(t) || (UI.linkOk(t.drive) ? `<a class="btn btn-white" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i> Baixar</a>` : '<span class="pill ${estado(t) === 'agendado' ? 'pill-agend' : 'pill-ok'}">${EST[estado(t)].l}</span>')}</div>
       </article>`; }).join('');
     const ir = $('lista').querySelector('[data-ir-cal]'); if (ir) ir.onclick = () => { aba = 'cal'; render(); };
     ligar($('lista'), render);
@@ -231,7 +234,7 @@
     const cont = k => all.filter(t => estado(t) === k).length;
     const rotPend = all.filter(t => t.aprovRoteiro === 'enviado').length;
     const temRot = all.some(t => t.aprovRoteiro);
-    $('kpis').innerHTML = [...(temRot ? [['roteiro', rotPend]] : []), ['aprovar', para.length], ['ajuste', cont('ajuste')], ['aprovado', cont('aprovado')], ['postado', cont('postado')]].map(([k, n]) => `<div class="card stat"><span class="label">${EST[k].l}</span><span class="value">${n}</span></div>`).join('');
+    $('kpis').innerHTML = [...(temRot ? [['roteiro', rotPend]] : []), ['aprovar', para.length], ['ajuste', cont('ajuste')], ['aprovado', cont('aprovado')], ['agendado', cont('agendado')], ['postado', cont('postado')]].map(([k, n]) => `<div class="card stat"><span class="label">${EST[k].l}</span><span class="value">${n}</span></div>`).join('');
     if (!aba) aba = rotPend ? 'rot' : para.length ? 'aprovar' : 'cal';
     $('abas').innerHTML = `${temRot ? `<button data-a="rot" class="${aba === 'rot' ? 'on' : ''}"><i class="fa-solid fa-file-pen"></i>Roteiros<span class="count">${rotPend}</span></button>` : ''}<button data-a="aprovar" class="${aba === 'aprovar' ? 'on' : ''}"><i class="fa-solid fa-check"></i>Conteúdo final<span class="count">${para.length}</span></button><button data-a="cal" class="${aba === 'cal' ? 'on' : ''}"><i class="fa-regular fa-calendar"></i>Calendário</button><button data-a="res" class="${aba === 'res' ? 'on' : ''}"><i class="fa-solid fa-chart-line"></i>Resultados</button>`;
     $('abas').querySelectorAll('button').forEach(b => b.onclick = () => { aba = b.dataset.a; render(); });
