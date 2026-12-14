@@ -118,6 +118,8 @@ class Agentes:
         self.trends = Trends(self)       # radar diário de áudios e trends (trends.html)
         from .legendas import Legendas
         self.legendas = Legendas(self)   # botão "Escrever legenda" do conteúdo
+        from .videos_ig import VideosIG
+        self.videos_ig = VideosIG(self)  # vídeo do Drive para agendar no Instagram (comprime até 50 MB)
 
     def ocupado(self) -> bool:
         return any(p.poll() is None for p in self.rodando.values())
@@ -184,6 +186,10 @@ class Agentes:
                 self.legendas.verificar(db)
             except Exception as e:  # noqa: BLE001
                 self.log(f"[legenda] erro: {e}")
+            try:
+                self.videos_ig.verificar(db)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"[ig-video] erro: {e}")
 
     def _referencias(self, db, t: dict) -> list[dict]:
         out = []

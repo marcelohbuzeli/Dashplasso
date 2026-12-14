@@ -12,9 +12,9 @@
   const datalist = () => `<datalist id="dl-clientes">${nomesClientes().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
 
   // ---------- objetivo (mesmos nomes do Notion) ----------
-  const OBJETIVOS = ['Vendas', 'Conexão', 'Desejo', 'Autoridade', 'Educativo', 'Humor', 'Trend', 'Influenciadora'];
+  const OBJETIVOS = ['Vendas', 'Conexão', 'Desejo', 'Autoridade', 'Educativo', 'Humor', 'Trend', 'Influenciador'];
   // etiqueta colorida do objetivo, para bater o olho no card fechado
-  const OBJ_COR = { 'Vendas': '#3ee6a0', 'Conexão': '#ff8fb1', 'Desejo': '#ff7a59', 'Autoridade': '#7aa8ff', 'Educativo': '#5ad1e6', 'Humor': '#ffd23f', 'Trend': '#b58cff', 'Influenciadora': '#ff5fd2' };
+  const OBJ_COR = { 'Vendas': '#3ee6a0', 'Conexão': '#ff8fb1', 'Desejo': '#ff7a59', 'Autoridade': '#7aa8ff', 'Educativo': '#5ad1e6', 'Humor': '#ffd23f', 'Trend': '#b58cff', 'Influenciador': '#ff5fd2', 'Influenciadora': '#ff5fd2' };
   const objetivoPill = t => {
     if (!t.objetivo) return '';
     const c = OBJ_COR[t.objetivo] || '#c9c9d6';
@@ -33,9 +33,12 @@
   };
   const AG_STATUS = { na_fila: 'Na fila', trabalhando: 'Trabalhando', pronto: 'Entregue', erro: 'Com erro' };
   const agenteDe = t => Object.keys(AGENTES).find(k => AGENTES[k].serve(t));
+  // conteúdo pronto (ou além): observações, entrega e erro do agente não interessam mais
+  const FASES_PRONTO = ['pronto', 'aprovadas', 'agendado', 'postado'];
+  const agenteEncerrado = (t, a) => !!a && (a.status === 'erro' || a.status === 'pronto') && FASES_PRONTO.includes(T.status(t));
   function agenteInfo(t) {
     const k = agenteDe(t); if (!k) return '';
-    const a = (t.agentes || {})[k]; if (!a || !a.status) return '';
+    const a = (t.agentes || {})[k]; if (!a || !a.status || agenteEncerrado(t, a)) return '';
     const cor = a.status === 'erro' ? 'pill-danger' : a.status === 'pronto' ? 'pill-ok' : 'pill-warn';
     return `<span class="pill ${cor}" title="${esc([a.observacao ? 'Obs.: ' + a.observacao : '', a.erro || a.resumo || '', a.onde || ''].filter(Boolean).join(' | '))}"><i class="fa-solid ${AGENTES[k].icon}"></i>${AGENTES[k].nome}: ${AG_STATUS[a.status] || a.status}</span>`;
   }
@@ -103,22 +106,49 @@
       return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
     } finally { URL.revokeObjectURL(url); }
   }
+  // Pede ao Jarvis (Mac) para baixar o vídeo do Drive, comprimir se passar de 50 MB e subir para o Storage.
+  // Devolve o caminho do arquivo em "postagens".
+  async function videoDoDrive(taskId, m, st) {
+    const jobId = 'v_' + String(taskId).replace(/[^\w-]/g, '_') + '_' + Date.now();
+    DB.put('ig_videos', { id: jobId, taskId, driveId: m.id, nome: m.nome || '', status: 'na_fila', pedidoEm: new Date().toISOString() });
+    await DB.flush();
+    const ini = Date.now();
+    try {
+      for (;;) {
+        await new Promise(r => setTimeout(r, 3000));
+        const { data } = await App.supabase.from('records').select('data').eq('collection', 'ig_videos').eq('id', jobId).maybeSingle();
+        const a = data && data.data;
+        if (a && a.status === 'pronto' && a.caminho) return a.caminho;
+        if (a && a.status === 'erro') throw new Error(a.erro || 'O Jarvis não conseguiu preparar o vídeo.');
+        const espera = Math.round((Date.now() - ini) / 1000);
+        if (espera > 25 * 60) throw new Error('Demorou demais. Tente de novo ou escolha o arquivo manualmente.');
+        const fase = !a || a.status === 'na_fila'
+          ? (espera > 60 ? 'Esperando o Jarvis (confira se ele está ligado no Mac)…' : 'Pedido enviado ao Jarvis…')
+          : (a.msg || 'Preparando o vídeo…');
+        st(`<span class="live">●</span> ${esc(fase)} <span class="muted">(${espera}s)</span>`);
+      }
+    } finally { try { DB.remove('ig_videos', jobId); } catch (e) { /* o Jarvis já terminou */ } }
+  }
+
   function agendarInstagram(id, onDone) {
     const t = DB.get('tasks', id); if (!t) return;
     if (!(window.App && App.supabase && App.user)) { App.toast('Agendar no Instagram só funciona com o banco ligado.', 'warn'); return; }
     if (!igCliente(t)) { App.toast(`O Instagram de ${t.client || 'este cliente'} não está conectado. Ligue a conta em Empresa > Instagram.`, 'warn'); return; }
     const ig = t.instagram || {};
     const ehReel = /reel|v[ií]deo/i.test(t.type || '');
+    // vídeo já carregado do Drive: não precisa escolher o arquivo de novo
+    const videoDrive = ehReel ? ((t.midias || []).find(m => m && m.tipo === 'video' && m.id && m.id !== 'demo-video') || null) : null;
     const s = UI.sheet({
       title: 'Agendar no Instagram',
       html: `<div class="card card-tight"><div class="title">${esc(T.titulo(t))}</div><div class="small muted mt-2">${esc([t.client, t.type].filter(Boolean).join(' · '))}</div></div>
         ${ig.status === 'agendado' ? `<p class="small mt-3" style="color:#9fe0b0"><i class="fa-solid fa-clock"></i> Já agendado para ${esc(UI.dataBR((ig.publicarEm || '').slice(0, 10)))} às ${esc(ig.hora || '')}. Para trocar, cancele e agende de novo.</p>` : ''}
         <div class="grid mt-3" style="grid-template-columns:1fr 1fr;gap:12px">
           <label class="field"><span>Dia</span><input class="input" type="date" name="ig-dia" value="${esc((ig.publicarEm || t.date || '').slice(0, 10))}"></label>
-          <label class="field"><span>Hora</span><input class="input" type="time" name="ig-hora" value="${esc(ig.hora || '18:30')}"></label>
+          <label class="field"><span>Hora</span><input class="input" type="time" name="ig-hora" value="${esc(ig.hora || T.hora(t) || '18:30')}"></label>
         </div>
         <label class="field mt-3"><span>Legenda</span><textarea class="textarea" name="ig-legenda" rows="5">${esc(t.legenda || t.caption || '')}</textarea></label>
-        <label class="field mt-3"><span>${ehReel ? 'Vídeo final (MP4, até 50 MB)' : 'Imagens do post, na ordem (até 10)'}</span>
+        ${videoDrive ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>Vídeo do Drive:</b> ${esc(videoDrive.nome || 'vídeo')}<div class="muted mt-1">Vai sozinho. Se passar de 50 MB, o Jarvis comprime no Mac mantendo a maior qualidade possível (mantenha esta janela aberta). Para usar outro arquivo, escolha abaixo.</div></div>` : ''}
+        <label class="field mt-3"><span>${ehReel ? (videoDrive ? 'Outro vídeo (opcional, MP4 até 50 MB)' : 'Vídeo final (MP4, até 50 MB)') : 'Imagens do post, na ordem (até 10)'}</span>
           <input class="input" type="file" name="ig-arquivos" accept="${ehReel ? 'video/mp4,video/quicktime' : 'image/*'}" ${ehReel ? '' : 'multiple'}></label>
         <p class="tiny muted mt-2">Publica no Instagram @${esc(IG_CONTAS[igNorm(t.client)].username || '')}. O post sai sozinho no horário (o Dashplasso confere a cada 5 minutos) e o card vira "Postado" com o link.</p>
         <div class="mt-3" data-ig-conf></div>
@@ -155,13 +185,14 @@
       const dia = s.$('[name=ig-dia]').value, hora = s.$('[name=ig-hora]').value || '18:30';
       const files = [...s.$('[name=ig-arquivos]').files];
       if (!dia) { st('<span style="color:#ffd28a">Escolha o dia.</span>'); return; }
-      if (!files.length) { st('<span style="color:#ffd28a">Escolha o arquivo final.</span>'); return; }
+      if (!files.length && !videoDrive) { st('<span style="color:#ffd28a">Escolha o arquivo final.</span>'); return; }
       const quando = new Date(`${dia}T${hora}:00`);
       if (quando.getTime() < Date.now() - 60000) { st('<span style="color:#ffd28a">Esse horário já passou.</span>'); return; }
       if (files.length > 10) { st('<span style="color:#ffd28a">No máximo 10 imagens.</span>'); return; }
       ok.disabled = true;
       try {
         const caminhos = [];
+        if (!files.length && videoDrive) caminhos.push(await videoDoDrive(id, videoDrive, st));
         for (const [i, f] of files.entries()) {
           const video = /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
           const blob = video ? f : await paraJpeg(f);
@@ -546,6 +577,10 @@
     if (status === 'postado') t.postadoEm = t.postadoEm || new Date().toISOString();
     t.fase = ''; // o antigo "momento" saiu: o status manda
     t.status = status;
+    if (FASES_PRONTO.includes(status)) { // pronto: apaga as observações e o erro do Editor/Design (se não estiver trabalhando)
+      const k = agenteDe(t), a = k && (t.agentes || {})[k];
+      if (a && a.status !== 'na_fila' && a.status !== 'trabalhando') { const { [k]: _fora, ...resto } = t.agentes; t.agentes = resto; }
+    }
     if ((status === 'aprovadas' || status === 'pronto') && t.isRejected) { t.historicoAjustes = [...(t.historicoAjustes || []), { pedido: String(t.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''), resolvidoEm: new Date().toISOString() }]; t.isRejected = false; t.notes = ''; }
     DB.put('tasks', t);
   }
@@ -557,7 +592,7 @@
     const s = UI.sheet({
       title: esc(T.titulo(t)), wide: true,
       html: `<div class="row mb-3" style="flex-wrap:wrap"><span class="pill ${T.statusInfo(st).pill}">${T.statusInfo(st).label}</span>${avisos(t)}${t.client ? `<span class="pill">${esc(t.client)}</span>` : ''}${t.type ? `<span class="pill">${esc(t.type)}</span>` : ''}${objetivoPill(t)}${t.date ? `<span class="pill"><i class="fa-regular fa-calendar"></i>${UI.dataBR(t.date)}</span>` : ''}${agenteInfo(t)}</div>
-        ${(() => { const k = agenteDe(t); const a = k && (t.agentes || {})[k]; if (!a || !a.status) return ''; const linhas = [a.observacao ? `<b>Suas observações:</b> ${esc(a.observacao)}` : '', a.resumo ? `<b>Entrega:</b> ${esc(a.resumo)}` : '', a.onde ? `<b>Onde:</b> ${/^https?:/.test(a.onde) ? `<a href="${esc(a.onde)}" target="_blank" rel="noopener">${esc(a.onde)}</a>` : esc(a.onde)}` : '', a.erro ? `<span style="color:#ff9aa7"><b>Erro:</b> ${esc(a.erro)}</span>` : ''].filter(Boolean); return linhas.length ? `<div class="card card-tight mb-3 small soft">${linhas.join('<br>')}</div>` : ''; })()}
+        ${(() => { const k = agenteDe(t); const a = k && (t.agentes || {})[k]; if (!a || !a.status || agenteEncerrado(t, a)) return ''; const linhas = [a.observacao ? `<b>Suas observações:</b> ${esc(a.observacao)}` : '', a.resumo ? `<b>Entrega:</b> ${esc(a.resumo)}` : '', a.onde ? `<b>Onde:</b> ${/^https?:/.test(a.onde) ? `<a href="${esc(a.onde)}" target="_blank" rel="noopener">${esc(a.onde)}</a>` : esc(a.onde)}` : '', a.erro ? `<span style="color:#ff9aa7"><b>Erro:</b> ${esc(a.erro)}</span>` : ''].filter(Boolean); return linhas.length ? `<div class="card card-tight mb-3 small soft">${linhas.join('<br>')}</div>` : ''; })()}
         ${st === 'pronto' && !T.completo(t) ? `<div class="card card-tight mb-3 small" style="border-color:rgba(255,190,80,.45);color:#ffd28a"><i class="fa-solid fa-triangle-exclamation"></i> Sem link do Drive: o cliente ainda não vê este conteúdo. Cole o link da versão final para ele aprovar.</div>` : ''}
         ${t.isRejected ? `<div class="card card-tight mb-3" style="border-color:rgba(255,90,110,.45)"><div class="small" style="color:#ff9aa7"><i class="fa-solid fa-rotate-left"></i> <b>Cliente pediu ajuste:</b> ${esc(String(t.notes || '').replace(/^Reprovado pelo cliente:\s*/, ''))}</div></div>` : ''}
         ${UI.carrossel(t.midias) || `<div class="card empty"><i class="fa-brands fa-google-drive"></i>Sem mídia ainda. Edite o conteúdo e cole o link do Drive.</div>`}
