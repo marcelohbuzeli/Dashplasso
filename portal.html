@@ -196,7 +196,7 @@
     if (aprovados.length) $('lista').innerHTML += `<div class="eyebrow mt-4">Aprovados e agendados · prontos para baixar</div>` + aprovados.map(t => { const capa = UI.capaUrl(t); return `<article class="card card-tight row" style="gap:12px;align-items:center">
         ${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()" style="width:56px;height:70px;object-fit:cover;border-radius:8px;flex-shrink:0">` : ''}
         <div style="min-width:0;flex:1"><div class="small muted">${esc(t.type || 'Conteúdo')}${t.date ? ' · ' + UI.diaSemana(t.date) + ', ' + UI.dataBR(t.date) + (T.hora(t) ? ' às ' + T.hora(t) : '') : ''}</div><div style="font-weight:600">${esc(T.titulo(t))}</div></div>
-        <div style="flex-shrink:0">${UI.botoesBaixar(t) || (UI.linkOk(t.drive) ? `<a class="btn btn-white" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i> Baixar</a>` : '<span class="pill ${estado(t) === 'agendado' ? 'pill-agend' : 'pill-ok'}">${EST[estado(t)].l}</span>')}</div>
+        <div style="flex-shrink:0">${UI.botoesBaixar(t) || (UI.linkOk(t.drive) ? `<a class="btn btn-white" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i> Baixar</a>` : `<span class="pill ${estado(t) === 'agendado' ? 'pill-agend' : 'pill-ok'}">${EST[estado(t)].l}</span>`)}</div>
       </article>`; }).join('');
     const ir = $('lista').querySelector('[data-ir-cal]'); if (ir) ir.onclick = () => { aba = 'cal'; render(); };
     ligar($('lista'), render);
