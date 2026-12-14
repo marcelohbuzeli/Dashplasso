@@ -386,10 +386,10 @@
 
     const desenharEntregas = () => {
       s.$('[data-entregas]').innerHTML = d.entregas.map((e, i) => `
-        <div class="form-grid mb-2" data-e="${i}" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end">
+        <div class="form-grid mb-2" data-e="${i}" style="grid-template-columns:minmax(0,1fr) 84px auto;align-items:end">
           <label class="field"><span>Entrega</span><input class="input" data-k="item" value="${esc(e.item)}" placeholder="Ex.: Reels editados"></label>
           <label class="field"><span>Qtd./mês</span><input class="input" data-k="qtd" value="${esc(e.qtd)}" inputmode="numeric"></label>
-          <label class="field"><span>Detalhes</span><input class="input" data-k="detalhes" value="${esc(e.detalhes)}" placeholder="Ex.: até 60 segundos"></label>
+          <label class="field" style="grid-column:1/-1;order:1"><span>Detalhes</span><input class="input" data-k="detalhes" value="${esc(e.detalhes)}" placeholder="Ex.: até 60 segundos"></label>
           <button class="chip-btn" data-del="${i}" aria-label="Remover entrega"><i class="fa-solid fa-trash"></i></button>
         </div>`).join('') || '<p class="small muted">Nenhuma entrega. Use “+ Entrega”.</p>';
       s.$('[data-entregas]').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { ler(); d.entregas.splice(+b.dataset.del, 1); desenharEntregas(); });

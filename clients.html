@@ -105,7 +105,7 @@
 <script src="assets/financas.js?v=10"></script>
 <script src="assets/empresa.js?v=22"></script>
 <script src="assets/roteiro-docx.js?v=2"></script>
-<script src="assets/contrato.js?v=4"></script>
+<script src="assets/contrato.js?v=5"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'clientes' });
   const { esc, T } = UI;
@@ -145,7 +145,7 @@
     $('grid').querySelectorAll('[data-c]').forEach(b => b.onclick = () => abrirCliente(b.dataset.c));
   }
 
-  function novoCliente() { Integracao.abrirConversao(null, r => { render(); abrirCliente(r.client.id); }); }
+  function novoCliente() { Integracao.abrirConversao(null, r => { render(); abrirCliente(r.client.id); Contrato.abrir(r.client.id); }); }
 
   function abrirCliente(id, aba) {
     const c = DB.get('clients', id); if (!c) return;
@@ -159,6 +159,7 @@
         <div class="seg mb-4" data-tabs><button data-t="contrato" class="on">Contrato</button><button data-t="conteudos">Conteúdos <span class="count">${doMes.length}</span></button><button data-t="financeiro">Pagamentos <span class="count">${recs.length}</span></button><button data-t="briefing">Briefing</button></div>
 
         <div data-p="contrato">
+          <button class="btn btn-white mb-4" style="width:100%" data-act="gerar-contrato"><i class="fa-solid fa-file-signature"></i> Gerar contrato (PDF ou Word)</button>
           ${c.status === 'encerrado' ? `<div class="card card-tight mb-3"><span class="small"><i class="fa-solid fa-ban"></i> Contrato encerrado em ${UI.dataBR(c.encerradoEm)}</span></div>` : ''}
           ${!temContrato ? `<div class="card card-tight card-accent mb-3 small">Este cliente ainda não tem recebimentos no Financeiro. Preencha valor, 1º vencimento e tempo de contrato e salve para gerar.</div>` : ''}
           <div class="form-grid">

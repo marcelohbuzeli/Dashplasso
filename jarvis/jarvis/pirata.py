@@ -4,7 +4,8 @@ Como chega:
   • em pirata.html o Marcelo escolhe o cliente e clica em Pesquisar: o site grava um item na coleção
     "pirata" com status "na_fila" e manda o sinal {"col": "pirata"} pelo Realtime;
   • o Jarvis confere a fila (sem IA, sem custo) e abre o Claude Code com a skill "pirata" e o Chrome do Marcelo.
-O Claude salva prints em workspace/pirata/<id>/<id do anúncio>.png; no fim o Jarvis sobe os prints para o
+O Claude salva prints em workspace/pirata/<id>/<id do anúncio>.png; os vídeos ele manda do próprio Chrome para
+o Storage por links de envio que o Jarvis gera antes (um arquivo cada, 2 h). No fim o Jarvis sobe os prints para o
 Storage (bucket privado "referencias", pasta do usuário) e liga cada print à sua referência.
 Usa o plano do Claude do Marcelo: nada de chave de API.
 """
@@ -37,9 +38,11 @@ DADOS PARA AS FERRAMENTAS
 - id do pedido na coleção "pirata": {id}
 - PASTA_PRINTS (salve aqui os prints <id do anúncio>.png): {pasta}
 - Hoje: {hoje}
+- ESPACOS_VIDEO (links de envio de 1 arquivo cada, valem 2 h; use um por vídeo, na ordem, e grave na
+  referência "video": "<nome do espaço>"): {espacos}
 
 Cumpra os "Mínimos obrigatórios" da skill (≥ 8 buscas, ≥ 60 anúncios lidos, ≥ 8 referências aprofundadas com print
-na PASTA_PRINTS). Não pule o passo 4. Só no fim grave com
+na PASTA_PRINTS e, se for vídeo, enviado para um ESPACO_VIDEO). Não pule o passo 4. Só no fim grave com
 mcp__dashplasso__dash_atualizar(colecao="pirata", id="{id}", campos={{...}}), com campos como objeto, no formato da skill.
 """
 
@@ -103,8 +106,10 @@ class Pirata:
         }
         pasta = Path(cfg.logs).parent / "workspace" / "pirata" / a["id"]
         pasta.mkdir(parents=True, exist_ok=True)
+        espacos = self._espacos_video(db, a["id"])
         prompt = PROMPT.format(pedido=json.dumps(pedido, ensure_ascii=False, indent=1)[:40000], id=a["id"],
-                               pasta=str(pasta), hoje=dt.date.today().isoformat())
+                               pasta=str(pasta), hoje=dt.date.today().isoformat(),
+                               espacos=json.dumps(espacos, ensure_ascii=False, indent=1) if espacos else "(indisponível: siga sem vídeo)")
         self.ag.log(f"[pirata] começou: {nome} ({a.get('objetivo') or '-'})")
         self.ag.notificar("Jarvis — Pirata", f"Pesquisando anúncios para {nome}")
         cerebro = self.ag.cerebro
@@ -124,16 +129,74 @@ class Pirata:
         self.ag.log(f"[pirata] registro em {arq.name}")
         threading.Thread(target=self._esperar, args=(self.proc, saida, arq, a["id"], nome, pasta), daemon=True).start()
 
+    # ---------- vídeos ----------
+    # O Chrome não deixa o Claude ler o link do vídeo da Biblioteca e o Facebook bloqueia envios para fora.
+    # Por isso o Claude abre o próprio arquivo do vídeo (fbcdn) e, de lá, envia para um destes links
+    # assinados do Storage: cada um só grava UM arquivo, num caminho fixo, e expira em 2 h.
+    N_ESPACOS = 14
+
+    def _espacos_video(self, db, item_id: str) -> dict:
+        uid = db.sessao.get("user_id")
+        if not uid:
+            return {}
+        out = {}
+        for i in range(1, self.N_ESPACOS + 1):
+            nome = f"v{i:02d}"
+            caminho = f"{uid}/pirata/{item_id}/{nome}.mp4"
+            req = urllib.request.Request(
+                f"{db.url}/storage/v1/object/upload/sign/{BUCKET}/{urllib.parse.quote(caminho)}", method="POST", data=b"{}",
+                headers={"apikey": db.chave, "Authorization": f"Bearer {db.token()}", "Content-Type": "application/json",
+                         "x-upsert": "true"})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    out[nome] = db.url + "/storage/v1" + json.loads(r.read())["url"]
+            except (urllib.error.URLError, KeyError, ValueError) as e:
+                self.ag.log(f"[pirata] não consegui preparar os espaços de vídeo: {e}")
+                return {}
+        return out
+
+    def _videos(self, db, item: dict) -> dict:
+        """Liga cada referência ao vídeo que o Claude enviou (campo "video": "v03" -> caminho no Storage)."""
+        uid = db.sessao.get("user_id")
+        if not uid:
+            return item
+        pasta = f"{uid}/pirata/{item['id']}/"
+        req = urllib.request.Request(
+            f"{db.url}/storage/v1/object/list/{BUCKET}", method="POST",
+            data=json.dumps({"prefix": pasta, "limit": 200}).encode(),
+            headers={"apikey": db.chave, "Authorization": f"Bearer {db.token()}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                tem = {o["name"]: (o.get("metadata") or {}).get("size") or 0 for o in json.loads(r.read())}
+        except (urllib.error.URLError, ValueError) as e:
+            self.ag.log(f"[pirata] não consegui conferir os vídeos: {e}")
+            return item
+        n = 0
+        for r in item.get("referencias") or []:
+            v = str(r.get("video") or "") if isinstance(r, dict) else ""
+            if not v or "/" in v:
+                continue
+            nome = v.removesuffix(".mp4") + ".mp4"
+            if tem.get(nome, 0) > 50_000:
+                r["video"] = pasta + nome
+                n += 1
+            else:
+                r.pop("video", None)
+        self.ag.log(f"[pirata] {n} vídeo(s) ligados às referências")
+        return item
+
     # ---------- prints ----------
     def _subir(self, db, arq: Path, caminho: str) -> bool:
-        tipo = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}.get(arq.suffix.lower())
-        if not tipo or arq.stat().st_size > 9_500_000:
+        tipo = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+                ".mp4": "video/mp4"}.get(arq.suffix.lower())
+        limite = 50_000_000 if tipo == "video/mp4" else 9_500_000
+        if not tipo or arq.stat().st_size > limite or arq.stat().st_size < 1000:
             return False
         req = urllib.request.Request(
             f"{db.url}/storage/v1/object/{BUCKET}/{urllib.parse.quote(caminho)}", method="POST", data=arq.read_bytes(),
             headers={"apikey": db.chave, "Authorization": f"Bearer {db.token()}", "Content-Type": tipo, "x-upsert": "true"})
         try:
-            with urllib.request.urlopen(req, timeout=60):
+            with urllib.request.urlopen(req, timeout=300):
                 return True
         except urllib.error.HTTPError as e:
             self.ag.log(f"[pirata] print {arq.name} não subiu: HTTP {e.code} {e.read().decode()[:200]}")
@@ -145,16 +208,20 @@ class Pirata:
         uid = db.sessao.get("user_id")
         refs = item.get("referencias") or []
         por_id = {str(r.get("id")): r for r in refs if isinstance(r, dict)}
-        subidos = 0
+        subidos = videos = 0
         for arq in sorted(pasta.iterdir()):
             r = por_id.get(arq.stem)
             if not r or not uid:
                 continue
             caminho = f"{uid}/pirata/{item['id']}/{arq.name}"
             if self._subir(db, arq, caminho):
-                r["print"] = caminho
-                subidos += 1
-        self.ag.log(f"[pirata] {subidos} print(s) no Storage")
+                if arq.suffix.lower() == ".mp4":
+                    r["video"] = caminho   # toca dentro do Dashplasso (pirata.html e link do cliente)
+                    videos += 1
+                else:
+                    r["print"] = caminho
+                    subidos += 1
+        self.ag.log(f"[pirata] {subidos} print(s) e {videos} vídeo(s) no Storage")
         return item
 
     def _esperar(self, p, saida, arq, item_id, quem, pasta: Path):
@@ -185,7 +252,7 @@ class Pirata:
             if a.get("status") == "pesquisando":
                 a.update(status="erro", erro=f"O Claude parou sem entregar a pesquisa (registro: {arq.name}).", em=_agora())
             elif a.get("status") == "pronto":
-                a = self._prints(db, a, pasta)
+                a = self._videos(db, self._prints(db, a, pasta))
             db.salvar(COL, a)
             st = a.get("status")
         except Exception as e:  # noqa: BLE001

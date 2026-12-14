@@ -1,0 +1,29 @@
+/* Relatório do Pirata: usado em pirata.html (agência) e anuncios.html (cliente) */
+.mural { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.ref { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--glass-2); border: 1px solid var(--line); }
+.ref .midia { aspect-ratio: 4 / 5; background: rgba(0,0,0,.35); display: grid; place-items: center; color: var(--ink-3); overflow: hidden; position: relative; }
+.ref .midia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ref .midia video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.ref .midia .play { position: absolute; inset: 0; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; color: #fff; }
+.ref .midia .play span { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 20px; padding-left: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.35); transition: transform .15s; }
+.ref .midia .play:hover span { transform: scale(1.08); }
+.ref .corpo { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.ref .pg { font-weight: 600; font-size: 13.5px; }
+.ref .txt { font-size: 12px; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ref .pq { font-size: 12.5px; color: var(--ink-2); }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.rot { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+.rot:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.rot h3 { margin: 0 0 6px; font-size: 17px; }
+.ganchos { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; }
+.ganchos li { margin: 3px 0; }
+.cenas { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.cenas th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 11.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.cenas td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cenas td:first-child { white-space: nowrap; color: var(--ink-3); }
+.ficha { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-top: 8px; }
+.ficha div { background: var(--glass-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; }
+.ficha b { display: block; font-size: 11px; font-weight: 500; color: var(--ink-3); margin-bottom: 2px; }
+.padrao { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.padrao:last-child { border-bottom: 0; }
+@media (max-width: 640px) { .cenas thead { display: none; } .cenas td { display: block; border: 0; padding: 2px 0; } .cenas tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } }

@@ -31,7 +31,7 @@ trends.html ◄─────────────────────�
 | `jarvis/jarvis/trends.py` | agenda diária (7h), fila, chama o Claude, grava o resultado |
 | `~/.claude/skills/trends/SKILL.md` | o passo a passo da busca (no Mac, fora do repositório) |
 
-Ajustes no `jarvis/config.json`: `"modelo_trends": "opus"` (padrão `sonnet`).
+Ajustes no `jarvis/config.json`: `"modelo_trends": "sonnet"` deixa a busca mais rápida, mas mais rasa (padrão: `opus`).
 
 ## Depois (quando as APIs estiverem conectadas)
 
