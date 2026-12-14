@@ -12,6 +12,11 @@
 //   { modo: "contas" }                    -> (logado) contas que o token alcança, validade do token e clientes ligados.
 //   { modo: "conectar", cliente, igId }   -> (logado) liga a conta do Instagram ao cliente (tabela ig_contas).
 //   { modo: "desconectar", cliente }      -> (logado) desliga.
+//   { modo: "versao" }                   -> (logado) diz o que esta versão sabe fazer (drive: vídeo direto do Drive).
+//
+// Vídeo direto do Drive: em vez de um caminho do Storage (limite de 50 MB), a mídia do reel pode ser "drive:<id do arquivo>".
+// Na hora de publicar, a função baixa do Drive (arquivo "Qualquer pessoa com o link") e ENVIA o stream direto ao Instagram
+// (upload resumable), sem guardar nada. O limite passa a ser o do Instagram (LIMITE_META).
 // Nesta função o "Verify JWT" fica DESLIGADO (o cron chama sem login);
 // os modos que mexem em arquivos ou na conta conferem o login aqui dentro.
 
@@ -143,6 +148,44 @@ async function linkLeitura(caminho: string) {
 
 const ehVideo = (c: string) => /\.(mp4|mov)$/i.test(c);
 
+// ---------- vídeo direto do Drive ----------
+const LIMITE_META = 300 * 1024 * 1024; // limite de arquivo de Reels da API do Instagram
+const driveId = (m: string) => (String(m).startsWith("drive:") ? String(m).slice(6) : "");
+
+async function abrirDrive(id: string) {
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) throw new Error("Link do vídeo no Drive inválido.");
+  const r = await fetch(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`, {
+    redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" },
+  });
+  if (!r.ok || !r.body || (r.headers.get("content-type") || "").includes("text/html")) {
+    await r.body?.cancel();
+    throw new Error("O Drive não liberou o vídeo. Confira se está como \"Qualquer pessoa com o link\".");
+  }
+  const tam = Number(r.headers.get("content-length") || 0);
+  if (!tam) { await r.body.cancel(); throw new Error("O Drive não informou o tamanho do vídeo."); }
+  if (tam > LIMITE_META) {
+    await r.body.cancel();
+    throw new Error(`O vídeo tem ${(tam / 1048576).toFixed(0)} MB e o Instagram aceita até ${LIMITE_META / 1048576} MB. Exporte uma versão mais leve.`);
+  }
+  return { r, tam };
+}
+
+// cria o contêiner do reel e envia o vídeo do Drive direto ao Instagram, sem passar pelo Storage
+async function reelDoDrive(igId: string, id: string, legenda: string): Promise<string> {
+  const { r, tam } = await abrirDrive(id);
+  const c = await graph(`${igId}/media`, { media_type: "REELS", upload_type: "resumable", caption: legenda, share_to_feed: "true" }, "POST");
+  const up = await fetch(`https://rupload.facebook.com/ig-api-upload/v23.0/${c.id}`, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${TOKEN}`, offset: "0", file_size: String(tam), "Content-Length": String(tam) },
+    body: r.body,
+    // @ts-ignore: stream no corpo da requisição
+    duplex: "half",
+  });
+  const uj = await up.json().catch(() => ({}));
+  if (!up.ok || uj.success === false) throw new Error(`O envio do vídeo ao Instagram falhou: ${uj.debug_info?.message || uj.error?.message || up.status}`);
+  return c.id as string;
+}
+
 async function marcarTarefa(owner: string, taskId: string | null, campos: Record<string, unknown>) {
   if (!taskId) return;
   const { data } = await db.from("records").select("data").eq("owner", owner).eq("collection", "tasks").eq("id", taskId).maybeSingle();
@@ -163,6 +206,11 @@ async function salvar(id: string, campos: Record<string, unknown>) {
 async function passo(a: Ag, igId: string): Promise<string> {
   // 1) criar os contêineres
   if (a.status === "agendado") {
+    if (a.tipo === "REELS" && driveId(a.midias[0])) {
+      const cid = await reelDoDrive(igId, driveId(a.midias[0]), a.legenda);
+      await salvar(a.id, { status: "processando", container_id: cid });
+      return "reel enviado do Drive ao Instagram";
+    }
     if (a.tipo === "REELS") {
       const c = await graph(`${igId}/media`, {
         media_type: "REELS", video_url: await linkLeitura(a.midias[0]), caption: a.legenda, share_to_feed: "true",
@@ -286,6 +334,7 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message);
       return json({ ok: true, username: conta.username });
     }
+    if (modo === "versao") return json({ ok: true, drive: true, limiteMB: LIMITE_META / 1048576 });
     if (modo === "desconectar") {
       await db.from("ig_contas").delete().eq("owner", user.id).eq("cliente", normCliente(body.cliente));
       return json({ ok: true });
@@ -305,6 +354,14 @@ Deno.serve(async (req) => {
         add(true, `Publica em @${c.username} (conta do cliente deste conteúdo)`);
       } catch (e) { add(false, (e as Error).message); }
       for (const m of a.midias as string[]) {
+        if (driveId(m)) {
+          try {
+            const { r, tam } = await abrirDrive(driveId(m));
+            await r.body!.cancel();
+            add(true, `Vídeo no Drive (${(tam / 1048576).toFixed(1)} MB, limite do Instagram ${LIMITE_META / 1048576} MB): vai direto, sem compressão`);
+          } catch (e) { add(false, (e as Error).message); }
+          continue;
+        }
         try {
           const url = await linkLeitura(m);
           const r = await fetch(url, { method: "HEAD" });
@@ -318,7 +375,9 @@ Deno.serve(async (req) => {
     if (modo === "testar") {
       // cria o contêiner do reel e espera o Instagram processar, SEM publicar (o contêiner expira sozinho em 24 h)
       const igId = String(body.igId || IG_ID_PADRAO);
-      const c = await graph(`${igId}/media`, { media_type: "REELS", video_url: await linkLeitura(String(body.caminho)), caption: "teste" }, "POST");
+      let c: any;
+      if (driveId(String(body.caminho))) c = { id: await reelDoDrive(igId, driveId(String(body.caminho)), "teste") };
+      else c = await graph(`${igId}/media`, { media_type: "REELS", video_url: await linkLeitura(String(body.caminho)), caption: "teste" }, "POST");
       let st: any = {};
       for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 5000)); st = await graph(c.id, { fields: "status_code,status" }); if (st.status_code !== "IN_PROGRESS") break; }
       return json({ ok: true, container: c.id, status_code: st.status_code, status: st.status });

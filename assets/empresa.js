@@ -108,6 +108,10 @@
   }
   // Pede ao Jarvis (Mac) para baixar o vídeo do Drive, comprimir se passar de 50 MB e subir para o Storage.
   // Devolve o caminho do arquivo em "postagens".
+  // a função instagram-publicar já sabe ler vídeo direto do Drive? (versões antigas respondem erro)
+  async function servidorLeDrive() {
+    try { const r = await App.supabase.functions.invoke('instagram-publicar', { body: { modo: 'versao' } }); return !!(r.data && r.data.drive); } catch (e) { return false; }
+  }
   async function videoDoDrive(taskId, m, st) {
     const jobId = 'v_' + String(taskId).replace(/[^\w-]/g, '_') + '_' + Date.now();
     DB.put('ig_videos', { id: jobId, taskId, driveId: m.id, nome: m.nome || '', status: 'na_fila', pedidoEm: new Date().toISOString() });
@@ -147,7 +151,7 @@
           <label class="field"><span>Hora</span><input class="input" type="time" name="ig-hora" value="${esc(ig.hora || T.hora(t) || '18:30')}"></label>
         </div>
         <label class="field mt-3"><span>Legenda</span><textarea class="textarea" name="ig-legenda" rows="5">${esc(t.legenda || t.caption || '')}</textarea></label>
-        ${videoDrive ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>Vídeo do Drive:</b> ${esc(videoDrive.nome || 'vídeo')}<div class="muted mt-1">Vai sozinho. Se passar de 50 MB, o Jarvis comprime no Mac mantendo a maior qualidade possível (mantenha esta janela aberta). Para usar outro arquivo, escolha abaixo.</div></div>` : ''}
+        ${videoDrive ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>Vídeo do Drive:</b> ${esc(videoDrive.nome || 'vídeo')}<div class="muted mt-1">Vai direto do Drive para o Instagram, sem compressão e sem limite de 50 MB (vale o limite do Instagram). Se o servidor ainda não tiver essa função, o Jarvis prepara o vídeo no Mac e comprime só se passar de 50 MB. Para usar outro arquivo, escolha abaixo.</div></div>` : ''}
         <label class="field mt-3"><span>${ehReel ? (videoDrive ? 'Outro vídeo (opcional, MP4 até 50 MB)' : 'Vídeo final (MP4, até 50 MB)') : 'Imagens do post, na ordem (até 10)'}</span>
           <input class="input" type="file" name="ig-arquivos" accept="${ehReel ? 'video/mp4,video/quicktime' : 'image/*'}" ${ehReel ? '' : 'multiple'}></label>
         <p class="tiny muted mt-2">Publica no Instagram @${esc(IG_CONTAS[igNorm(t.client)].username || '')}. O post sai sozinho no horário (o Dashplasso confere a cada 5 minutos) e o card vira "Postado" com o link.</p>
@@ -192,7 +196,10 @@
       ok.disabled = true;
       try {
         const caminhos = [];
-        if (!files.length && videoDrive) caminhos.push(await videoDoDrive(id, videoDrive, st));
+        if (!files.length && videoDrive) {
+          // preferência: direto do Drive para o Instagram (sem guardar no Supabase, sem limite de 50 MB)
+          caminhos.push(await servidorLeDrive() ? 'drive:' + videoDrive.id : await videoDoDrive(id, videoDrive, st));
+        }
         for (const [i, f] of files.entries()) {
           const video = /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
           const blob = video ? f : await paraJpeg(f);

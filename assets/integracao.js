@@ -223,7 +223,7 @@
         if (ids.size) {
           const { data } = await sb.from('ig_agendamentos').select('id,midias').in('task_id', [...ids]);
           const ag = data || [];
-          const midias = ag.flatMap(a => a.midias || []);
+          const midias = ag.flatMap(a => a.midias || []).filter(m => !String(m).startsWith('drive:'));
           if (midias.length) await sb.storage.from('postagens').remove(midias);
           if (ag.length) await sb.from('ig_agendamentos').delete().in('id', ag.map(a => a.id));
         }
