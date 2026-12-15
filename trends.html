@@ -554,7 +554,18 @@
     if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(textoCliente(p)); App.toast('Copiado.', 'ok'); } catch (e) { App.toast('Não deu para copiar.', 'err'); } };
   }
 
+  // leva os áudios do Instagram em alta para o Meu Editor (mesmo site: o localStorage é compartilhado)
+  function levarAoEditor() {
+    try {
+      const d = dias().find(x => x.status === 'pronto' && (x.audios || []).some(a => a.rede === 'instagram')); if (!d) return;
+      const lista = (d.audios || []).filter(a => a.rede === 'instagram' && !a.original && a.nome).slice(0, 20)
+        .map(a => ({ nome: a.nome, artista: a.artista || '', usos: a.usos || 0, nota: a.nota || 0 }));
+      localStorage.setItem('editor-ig-audios', JSON.stringify({ dia: d.dia, lista, em: Date.now() }));
+    } catch (e) { /* sem localStorage */ }
+  }
+
   function render() {
+    levarAoEditor();
     renderBarra(); renderHistorico(); renderConteudo();
     const n = dias().filter(d => d.status === 'pronto').length;
     $('topo').textContent = n ? `${n} ${n === 1 ? 'dia' : 'dias'} no radar · Instagram e TikTok` : 'Instagram e TikTok';
