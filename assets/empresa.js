@@ -286,7 +286,7 @@
     const st = T.statusInfo(T.status(t));
     const capa = UI.capaUrl(t);
     return `
-      <button class="card card-tight card-link tcard ${t.isRejected ? 'rejected' : ''}" data-task="${esc(t.id)}" style="text-align:left;width:100%">
+      <button class="card card-tight card-link tcard st-${T.status(t)} ${t.isRejected ? 'rejected' : ''}" data-task="${esc(t.id)}" style="text-align:left;width:100%">
         <div class="row-between" style="align-items:flex-start">
           <div class="row" style="align-items:flex-start;min-width:0">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()" style="width:48px;height:60px;object-fit:cover;border-radius:10px;flex-shrink:0;background:#111">` : ''}<div class="title">${esc(T.titulo(t))}${(t.midias || []).length > 1 ? `<span class="muted small"> · ${t.midias.length} arquivos</span>` : ''}</div></div>
           <span class="pill ${st.pill}" style="flex-shrink:0">${st.label}</span>

@@ -137,13 +137,13 @@
   // aprovadas = automático quando o cliente aprova; agendado = automático ao agendar no Instagram;
   // postado = automático quando o Instagram publica. Todos também podem ser escolhidos à mão.
   const STATUS = [
-    { id: 'planejamento', label: 'Planejamento', pill: '' },
-    { id: 'gravar', label: 'A gravar', pill: '' },
-    { id: 'editar', label: 'Editar / criar', pill: '' },
-    { id: 'pronto', label: 'Pronto', pill: 'pill-warn' },
-    { id: 'aprovadas', label: 'Aprovado', pill: 'pill-ok' },
-    { id: 'agendado', label: 'Agendado', pill: 'pill-agendado' },
-    { id: 'postado', label: 'Postado', pill: 'pill-post' }
+    { id: 'planejamento', label: 'Planejamento', pill: 'pill-st st-planejamento' },
+    { id: 'gravar', label: 'A gravar', pill: 'pill-st st-gravar' },
+    { id: 'editar', label: 'Editar / criar', pill: 'pill-st st-editar' },
+    { id: 'pronto', label: 'Pronto', pill: 'pill-st st-pronto' },
+    { id: 'aprovadas', label: 'Aprovado', pill: 'pill-st st-aprovadas' },
+    { id: 'agendado', label: 'Agendado', pill: 'pill-st st-agendado' },
+    { id: 'postado', label: 'Postado', pill: 'pill-st st-postado' }
   ];
   // status antigos (a fazer / urgente + "momento") viram os novos
   const FASE_STATUS = { 'planejamento': 'planejamento', 'captação': 'gravar', 'captacao': 'gravar', 'edição': 'editar', 'edicao': 'editar', 'criação': 'editar', 'criacao': 'editar', 'legendas': 'editar', 'postagem / agendamento': 'editar', 'agendado': 'agendado', 'postado': 'postado' };

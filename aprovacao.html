@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Aprovação</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=15">
+<link rel="stylesheet" href="assets/ui.css?v=17">
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
@@ -50,9 +50,9 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=15" data-mode="app"></script>
-<script src="assets/ui.js?v=20"></script>
+<script src="assets/ui.js?v=21"></script>
 <script src="assets/integracao.js?v=11"></script>
-<script src="assets/empresa.js?v=21"></script>
+<script src="assets/empresa.js?v=23"></script>
 <script src="assets/roteiro-influ.js?v=1"></script>
 <script type="text/plain" data-app>
   UI.mount({ tab: 'empresa', sub: 'aprovacao' });
@@ -69,7 +69,7 @@
     const st = T.statusInfo(T.status(t));
     const capa = UI.capaUrl(t);
     const n = (t.midias || []).length;
-    return `<button class="quadro ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}">
+    return `<button class="quadro st-${T.status(t)} ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}">
       ${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="sem-midia"><i class="fa-solid ${/carrossel/i.test(t.type || '') ? 'fa-images' : /reels|v[ií]deo/i.test(t.type || '') ? 'fa-film' : 'fa-image'}"></i></div>`}
       <div class="q-top"><span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste pedido' : st.label}</span>${n > 1 ? `<span class="pill"><i class="fa-solid fa-clone"></i>${n}</span>` : n === 1 && t.midias[0].tipo === 'video' ? '<span class="pill"><i class="fa-solid fa-play"></i></span>' : ''}</div>
       <div class="q-info"><div class="t">${esc(T.titulo(t))}</div><div class="s">${esc([t.client, t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}</div></div>

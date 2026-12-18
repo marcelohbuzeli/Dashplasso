@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Plassô | Clientes</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="assets/ui.css?v=15">
+<link rel="stylesheet" href="assets/ui.css?v=17">
 <style>
   /* calendário de conteúdos do cliente (estilo Notion) */
   .ccard-h { color: #9fe0b0; font-weight: 600; font-size: 12px; white-space: nowrap; }
@@ -99,11 +99,11 @@
 
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=15" data-mode="app"></script>
-<script src="assets/ui.js?v=20"></script>
+<script src="assets/ui.js?v=21"></script>
 <script src="assets/integracao.js?v=12"></script>
 <script src="assets/briefing.js?v=2"></script>
 <script src="assets/financas.js?v=10"></script>
-<script src="assets/empresa.js?v=22"></script>
+<script src="assets/empresa.js?v=23"></script>
 <script src="assets/roteiro-docx.js?v=2"></script>
 <script src="assets/contrato.js?v=5"></script>
 <script type="text/plain" data-app>
@@ -223,7 +223,7 @@
     // galeria de conteúdos (quadros do mesmo tamanho)
     const quadro = t => {
       const st = T.statusInfo(T.status(t)); const capa = UI.capaUrl(t); const n = (t.midias || []).length;
-      return `<button class="quadro ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="sem-midia"><i class="fa-solid ${/carrossel/i.test(t.type || '') ? 'fa-images' : /reels|v[ií]deo/i.test(t.type || '') ? 'fa-film' : 'fa-image'}"></i></div>`}
+      return `<button class="quadro st-${T.status(t)} ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="sem-midia"><i class="fa-solid ${/carrossel/i.test(t.type || '') ? 'fa-images' : /reels|v[ií]deo/i.test(t.type || '') ? 'fa-film' : 'fa-image'}"></i></div>`}
         <div class="q-top"><span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${Empresa.objetivoPill(t)}${n > 1 ? `<span class="pill"><i class="fa-solid fa-clone"></i>${n}</span>` : ''}</div>
         <div class="q-info"><div class="t">${esc(T.titulo(t))}</div><div class="s">${esc([t.type, t.date ? UI.diaMes(t.date) : '', T.hora(t)].filter(Boolean).join(' · '))}</div></div></button>`;
     };
@@ -237,7 +237,7 @@
     const porHora = (a, b) => (horaDe(a) || '99:99').localeCompare(horaDe(b) || '99:99');
     const ccard = t => {
       const st = T.statusInfo(T.status(t)); const capa = UI.capaUrl(t);
-      return `<button class="ccard ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}" data-mover="${esc(t.id)}" title="${esc(T.titulo(t))}">
+      return `<button class="ccard st-${T.status(t)} ${t.isRejected ? 'rejeitado' : ''}" data-q="${esc(t.id)}" data-mover="${esc(t.id)}" title="${esc(T.titulo(t))}">
         <span class="ccard-thumb">${capa ? `<img src="${capa}" alt="" loading="lazy" onerror="this.remove()">` : `<i class="fa-solid ${icone(t)}"></i>`}</span>
         <span class="ccard-txt"><span class="ccard-t">${horaDe(t) ? `<b class="ccard-h"><i class="fa-regular fa-clock"></i> ${esc(horaDe(t))}</b> ` : ''}${esc(T.titulo(t))}</span>
           <span class="ccard-s">${esc([t.type, t.date ? UI.diaMes(t.date) : ''].filter(Boolean).join(' · '))}<span class="pill ${t.isRejected ? 'pill-danger' : st.pill}">${t.isRejected ? 'Ajuste' : st.label}</span>${Empresa.objetivoPill(t)}</span></span>
