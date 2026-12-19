@@ -118,6 +118,8 @@ class Agentes:
         self.pirata = Pirata(self)       # pesquisa de anúncios escalados (aba Pirata)
         from .trends import Trends
         self.trends = Trends(self)       # radar diário de áudios e trends (trends.html)
+        from .painel_clientes import PainelClientes
+        self.clientes = PainelClientes(self)   # Farol e Radar dos compradores do Time de Marketing IA
         from .legendas import Legendas
         self.legendas = Legendas(self)   # botão "Escrever legenda" do conteúdo
         from .videos_ig import VideosIG

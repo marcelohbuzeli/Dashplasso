@@ -105,7 +105,8 @@ class Trends:
 
     def verificar(self, db, diaria: bool = False):
         pirata = getattr(self.ag, "pirata", None)
-        if self.ocupado() or (pirata and pirata.ocupado()):   # um de cada vez no Chrome
+        clientes = getattr(self.ag, "clientes", None)
+        if self.ocupado() or (pirata and pirata.ocupado()) or (clientes and clientes.ocupado()):   # um de cada vez no Chrome
             return
         itens = db.lista(COL)
         agora = time.time()
@@ -359,6 +360,11 @@ class Trends:
         except Exception as e:  # noqa: BLE001
             self.ag.log(f"[trends] não consegui gravar o resultado: {e}")
         self.ag.log(f"[trends] terminou ({st})")
+        if st == "pronto" and getattr(self.ag, "clientes", None):
+            try:
+                self.ag.clientes.radar(a)   # radar da semana dos compradores do time
+            except Exception as e:  # noqa: BLE001
+                self.ag.log(f"[clientes] radar não foi enviado: {e}")
         if st == "pronto":
             self.ag.notificar("Jarvis — Trends do dia prontas", "Veja em trends.html")
             shutil.rmtree(pasta, ignore_errors=True)

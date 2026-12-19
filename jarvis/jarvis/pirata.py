@@ -68,7 +68,8 @@ class Pirata:
         return bool(self.proc and self.proc.poll() is None)
 
     def verificar(self, db):
-        if self.ocupado():
+        clientes = getattr(self.ag, "clientes", None)
+        if self.ocupado() or (clientes and clientes.ocupado()):
             return
         itens = db.lista(COL)
         primeira, self._primeira = self._primeira, False

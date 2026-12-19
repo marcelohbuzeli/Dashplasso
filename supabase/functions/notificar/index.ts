@@ -30,6 +30,9 @@ function chaveServico(): string {
 }
 const db = createClient(Deno.env.get("SUPABASE_URL")!, chaveServico(), { auth: { persistSession: false } });
 const SITE = "https://marcelohbuzeli.github.io/Dashplasso/";
+const PAINEL = "https://ebtyzwsujufkdgxkbiho.supabase.co/functions/v1/painel";
+const PAINEL_CHAVE = "sb_publishable_H4PrhFsUlp4crpXsOe-wpA_BWpa_GYD";   // pública
+const DONO = "5b109b08-c1de-414c-a373-928bb9bde3c0";   // quem recebe os avisos de suporte
 
 async function chaves() {
   const { data } = await db.from("push_config").select("vapid_pub,vapid_priv").eq("id", 1).maybeSingle();
@@ -69,6 +72,17 @@ Deno.serve(async (req) => {
       if (!data?.user) return json({ erro: "Faça login no Dashplasso." }, 401);
     if (faltaSegundaEtapa(data.user, jwt)) return json({ erro: ERRO_2_ETAPAS }, 401);
       return json({ ok: true, ...(await enviar(data.user.id, { title: "Dashplasso", body: "Notificações ativadas neste aparelho ✅", url: SITE + "aprovacao.html", tag: "teste" })) });
+    }
+
+    // Suporte do painel dos clientes (Time de Marketing IA). O aviso traz só o número do chamado: o texto é buscado lá,
+    // e a função "painel" entrega cada um uma vez só. Assim ninguém de fora consegue mandar push falso.
+    if (body.chamado) {
+      if (!/^[0-9a-f-]{36}$/i.test(String(body.chamado))) return json({ erro: "chamado inválido" }, 400);
+      const r = await fetch(PAINEL + "?aviso=" + body.chamado, { headers: { apikey: PAINEL_CHAVE } });
+      if (!r.ok) return json({ ok: true, ja: true });
+      const c = await r.json();
+      return json({ ok: true, ...(await enviar(DONO, { title: `🛟 Suporte: ${String(c.nome || "cliente").slice(0, 60)}`,
+        body: String(c.resumo || c.mensagem || "").slice(0, 200), url: SITE + "suporte.html?id=" + c.id, tag: "s" + c.id })) });
     }
 
     const id = Number(body.id);

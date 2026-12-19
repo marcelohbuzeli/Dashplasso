@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060918">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Plassô | Suporte</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="assets/ui.css?v=17">
+<link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-empresa.png">
+</head>
+<body data-theme="empresa">
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="brand-mark">P</div><div><div class="brand-name">Empresa</div><div class="brand-sub">Suporte dos clientes</div></div></div>
+    <div class="row">
+      <button class="chip-btn" onclick="UI.menu()" aria-label="Menu"><i class="fa-solid fa-ellipsis"></i></button>
+    </div>
+  </header>
+  <nav id="subnav"></nav>
+  <div class="hero">
+    <div class="eyebrow">Time de Marketing IA</div>
+    <h1 class="display mt-2">Suporte dos<br><span class="soft">clientes</span></h1>
+    <p>O atendimento automático responde primeiro. Aqui ficam no topo os que precisam de você.</p>
+  </div>
+  <section id="lista" class="stack"><div class="card small">Carregando…</div></section>
+</div>
+
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=15" data-mode="app"></script>
+<script src="assets/ui.js?v=21"></script>
+<script type="text/plain" data-app>
+  UI.mount({ tab: 'empresa', sub: '' });
+  // Os chamados ficam no banco dos compradores; a função "painel" confere o seu login do Dashplasso.
+  const PAINEL = 'https://ebtyzwsujufkdgxkbiho.supabase.co/functions/v1/painel', CHAVE = 'sb_publishable_H4PrhFsUlp4crpXsOe-wpA_BWpa_GYD';
+  const { esc } = UI, foco = new URLSearchParams(location.search).get('id');
+  const ST = { com_marcelo: 'Precisa de você', resolvido: 'Respondido pela IA', encerrado: 'Encerrado', analisando: 'Analisando' };
+  const ACAO = { refazer_farol: 'refez o Farol', refazer_radar: 'refez o Radar', enviar_senha: 'enviou link de senha' };
+  async function pedir(corpo) {
+    const { data: { session } } = await App.supabase.auth.getSession();
+    const r = await fetch(PAINEL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CHAVE, 'x-dash-token': session.access_token }, body: JSON.stringify(corpo) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.mensagem || 'Erro ' + r.status); return j;
+  }
+  function zap(c) {
+    let t = String(c.telefone || '').replace(/\D/g, ''); if (t.length < 10) return '';
+    if (t.length <= 11) t = '55' + t;
+    const msg = `Oi${c.nome ? ', ' + c.nome.split(' ')[0] : ''}! Aqui é o Marcelo, do Time de Marketing IA. Vi a sua mensagem no suporte.`;
+    return `<a class="btn btn-white btn-sm" target="_blank" rel="noopener" href="https://wa.me/${t}?text=${encodeURIComponent(msg)}"><i class="fa-brands fa-whatsapp"></i> Chamar no WhatsApp</a>`;
+  }
+  async function render() {
+    const el = document.getElementById('lista');
+    try {
+      const peso = c => c.id === foco ? 0 : c.status === 'com_marcelo' ? 1 : 2;
+      const L = (await pedir({ acao: 'chamados' })).chamados.sort((a, b) => peso(a) - peso(b));
+      el.innerHTML = L.map(c => `<div class="card"><div class="small muted">${esc(ST[c.status] || c.status)} · ${new Date(c.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
+        <b>${esc(c.nome || 'Cliente')}</b>${c.resumo ? `<div class="small soft">${esc(c.resumo)}</div>` : ''}
+        <p class="mt-2" style="white-space:pre-line">${esc(c.mensagem)}</p>
+        ${c.resposta ? `<p class="small soft mt-2" style="white-space:pre-line">Resposta da IA: ${esc(c.resposta)}</p>` : ''}
+        ${(c.acoes || []).length ? `<p class="small soft">A IA já ${c.acoes.map(a => ACAO[a] || esc(a)).join(' e ')}.</p>` : ''}
+        ${c.status === 'com_marcelo' ? `<div class="row mt-3" style="flex-wrap:wrap">${zap(c)}<button class="btn btn-ghost btn-sm" data-fim="${c.id}">Encerrar</button></div>` : ''}</div>`).join('') || '<div class="card small">Nenhum chamado ainda.</div>';
+      el.querySelectorAll('[data-fim]').forEach(b => b.onclick = async () => { b.disabled = true; try { await pedir({ acao: 'encerrar', id: b.dataset.fim }); render(); } catch (e) { b.disabled = false; App.toast(e.message, 'err'); } });
+    } catch (e) { el.innerHTML = `<div class="card small">Não consegui abrir os chamados: ${esc(e.message)}</div>`; }
+  }
+  render();
+</script>
+</body>
+</html>
