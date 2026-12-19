@@ -61,6 +61,19 @@ async function contaDoCliente(owner: string, taskId: string | null): Promise<str
   return String(c.ig_id);
 }
 
+// COLABORADORES: posts de certos clientes saem em colaboração com outro perfil (a Meta manda o convite; o perfil
+// convidado precisa aceitar). Chave: regex sobre o nome do cliente (sem acento, minúsculo). Valor: @ sem o "@".
+const COLABORADORES: { cliente: RegExp; usuarios: string[] }[] = [
+  { cliente: /paul(i|y)ne.*bianca/, usuarios: ["paullynebianca"] },
+];
+async function colaboradoresDoCliente(owner: string, taskId: string | null): Promise<string[]> {
+  if (!taskId) return [];
+  const { data } = await db.from("records").select("data").eq("owner", owner).eq("collection", "tasks").eq("id", taskId).maybeSingle();
+  const nome = normCliente(data?.data?.client);
+  return COLABORADORES.find((c) => c.cliente.test(nome))?.usuarios ?? [];
+}
+const comColab = (p: Record<string, string>, colab: string[]) => colab.length ? { ...p, collaborators: JSON.stringify(colab) } : p;
+
 async function graph(path: string, params: Record<string, string> = {}, method: "GET" | "POST" = "GET") {
   const p = new URLSearchParams({ ...params, access_token: TOKEN });
   const r = method === "GET"
@@ -170,15 +183,37 @@ async function abrirDrive(id: string) {
   return { r, tam };
 }
 
+// ---------- imagem do Drive -> JPEG no Storage ----------
+// O Instagram só aceita JPEG e o navegador não consegue baixar do Drive (CORS): a função baixa, converte (PNG/JPEG/GIF),
+// reduz para no máx. 1440 px de largura e guarda em "postagens". Devolve os caminhos, na ordem pedida.
+const LIMITE_IMG = 30 * 1024 * 1024;
+async function imagemDoDriveParaStorage(userId: string, id: string, n: number): Promise<string> {
+  const { Image } = await import("https://deno.land/x/imagescript@1.3.0/mod.ts");   // carrega só aqui: se falhar, só a importação de imagens para
+  const { r, tam } = await abrirDrive(id);
+  if (tam > LIMITE_IMG) { await r.body!.cancel(); throw new Error(`A imagem ${n} tem ${(tam / 1048576).toFixed(0)} MB (máximo ${LIMITE_IMG / 1048576} MB).`); }
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  let img: any;
+  try { img = await Image.decode(bytes); }
+  catch { throw new Error(`Não consegui abrir a imagem ${n}. Use PNG, JPEG ou GIF.`); }
+  if (img.width > 1440) img = img.resize(1440, Image.RESIZE_AUTO);
+  const fundo = new Image(img.width, img.height).fill(0xffffffff);   // PNG com transparência vira fundo branco
+  fundo.composite(img, 0, 0);
+  const jpg = await fundo.encodeJPEG(92);
+  const caminho = `${userId}/${Date.now()}-${n}-drive.jpg`;
+  const { error } = await db.storage.from(BUCKET).upload(caminho, jpg, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error(error.message);
+  return caminho;
+}
+
 // cria o contêiner do reel apontando para o vídeo no Drive: o próprio Instagram busca o arquivo (sem Storage e sem
 // passar pela função). Testado: o upload resumable direto recusava o arquivo, já o link do Drive funciona.
-async function reelDoDrive(igId: string, id: string, legenda: string): Promise<string> {
+async function reelDoDrive(igId: string, id: string, legenda: string, colab: string[] = []): Promise<string> {
   const { r } = await abrirDrive(id); // confere acesso e tamanho (limite do Instagram) antes de pedir
   await r.body!.cancel();
-  const c = await graph(`${igId}/media`, {
+  const c = await graph(`${igId}/media`, comColab({
     media_type: "REELS", video_url: `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`,
     caption: legenda, share_to_feed: "true",
-  }, "POST");
+  }, colab), "POST");
   return c.id as string;
 }
 
@@ -199,23 +234,23 @@ async function salvar(id: string, campos: Record<string, unknown>) {
   await db.from("ig_agendamentos").update({ ...campos, updated_at: new Date().toISOString() }).eq("id", id);
 }
 
-async function passo(a: Ag, igId: string): Promise<string> {
+async function passo(a: Ag, igId: string, colab: string[] = []): Promise<string> {
   // 1) criar os contêineres
   if (a.status === "agendado") {
     if (a.tipo === "REELS" && driveId(a.midias[0])) {
-      const cid = await reelDoDrive(igId, driveId(a.midias[0]), a.legenda);
+      const cid = await reelDoDrive(igId, driveId(a.midias[0]), a.legenda, colab);
       await salvar(a.id, { status: "processando", container_id: cid });
       return "reel enviado do Drive ao Instagram";
     }
     if (a.tipo === "REELS") {
-      const c = await graph(`${igId}/media`, {
+      const c = await graph(`${igId}/media`, comColab({
         media_type: "REELS", video_url: await linkLeitura(a.midias[0]), caption: a.legenda, share_to_feed: "true",
-      }, "POST");
+      }, colab), "POST");
       await salvar(a.id, { status: "processando", container_id: c.id });
       return "contêiner do reel criado";
     }
     if (a.tipo === "IMAGE") {
-      const c = await graph(`${igId}/media`, { image_url: await linkLeitura(a.midias[0]), caption: a.legenda }, "POST");
+      const c = await graph(`${igId}/media`, comColab({ image_url: await linkLeitura(a.midias[0]), caption: a.legenda }, colab), "POST");
       await salvar(a.id, { status: "processando", container_id: c.id });
       return "contêiner da imagem criado";
     }
@@ -238,7 +273,7 @@ async function passo(a: Ag, igId: string): Promise<string> {
       if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Um item do carrossel falhou (${s.status_code}).`);
       if (s.status_code !== "FINISHED") { await salvar(a.id, { tentativas: a.tentativas + 1 }); return "itens ainda processando"; }
     }
-    const c = await graph(`${igId}/media`, { media_type: "CAROUSEL", children: (a.containers ?? []).join(","), caption: a.legenda }, "POST");
+    const c = await graph(`${igId}/media`, comColab({ media_type: "CAROUSEL", children: (a.containers ?? []).join(","), caption: a.legenda }, colab), "POST");
     await salvar(a.id, { container_id: c.id });
     a.container_id = c.id;
   }
@@ -281,7 +316,7 @@ async function rodarFila(owner?: string) {
         const { data: ja } = await db.from("ig_agendamentos").select("permalink").eq("task_id", a.task_id).eq("status", "publicado").neq("id", a.id).limit(1);
         if (ja?.length) throw new Error(`Esse conteúdo já foi publicado${ja[0].permalink ? " em " + ja[0].permalink : ""}. Não publiquei de novo.`);
       }
-      log.push(`${a.id}: ${await passo(a, igId)}`);
+      log.push(`${a.id}: ${await passo(a, igId, await colaboradoresDoCliente(a.owner, a.task_id))}`);
     } catch (e) {
       const msg = String((e as Error).message || e);
       await salvar(a.id, { status: "erro", erro: msg });
@@ -330,7 +365,15 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message);
       return json({ ok: true, username: conta.username });
     }
-    if (modo === "versao") return json({ ok: true, drive: true, limiteMB: LIMITE_META / 1048576 });
+    if (modo === "versao") return json({ ok: true, drive: true, imagens: true, limiteMB: LIMITE_META / 1048576 });
+    if (modo === "importar") {
+      // (logado) baixa imagens do Drive, converte para JPEG e guarda no Storage; devolve os caminhos na mesma ordem
+      const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).slice(0, 10);
+      if (!ids.length) return json({ erro: "Nenhum arquivo informado." }, 400);
+      const caminhos: string[] = [];
+      for (const [i, id] of ids.entries()) caminhos.push(await imagemDoDriveParaStorage(user.id, id, i + 1));
+      return json({ ok: true, caminhos });
+    }
     if (modo === "desconectar") {
       await db.from("ig_contas").delete().eq("owner", user.id).eq("cliente", normCliente(body.cliente));
       return json({ ok: true });

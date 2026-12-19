@@ -114,6 +114,10 @@
   async function servidorLeDrive() {
     try { const r = await App.supabase.functions.invoke('instagram-publicar', { body: { modo: 'versao' } }); return !!(r.data && r.data.drive); } catch (e) { return false; }
   }
+  // o servidor sabe baixar imagens do Drive e converter para JPEG? (versões antigas não)
+  async function servidorLeImagens() {
+    try { const r = await App.supabase.functions.invoke('instagram-publicar', { body: { modo: 'versao' } }); return !!(r.data && r.data.imagens); } catch (e) { return false; }
+  }
   async function videoDoDrive(taskId, m, st) {
     const jobId = 'v_' + String(taskId).replace(/[^\w-]/g, '_') + '_' + Date.now();
     DB.put('ig_videos', { id: jobId, taskId, driveId: m.id, nome: m.nome || '', status: 'na_fila', pedidoEm: new Date().toISOString() });
@@ -154,6 +158,8 @@
     const bruto = m => /^[A-Z]\d{3}_\d{4,}_|^(IMG|MVI|DSC|PXL|MOV|VID|GX|GH|DJI)[_-]?\d/i.test(m.nome || '');
     const videosDrive = ehReel ? (t.midias || []).filter(m => m && m.tipo === 'video' && m.id && m.id !== 'demo-video') : [];
     const videoDrive = videosDrive.length ? ([...videosDrive].reverse().find(m => !bruto(m)) || videosDrive[videosDrive.length - 1]) : null;
+    // post de imagem: as imagens já carregadas no card (vêm do Drive) são baixadas e convertidas pelo servidor
+    const imagensDrive = !ehReel ? (t.midias || []).filter(m => m && m.tipo === 'imagem' && m.id) : [];
     const s = UI.sheet({
       title: 'Agendar no Instagram',
       html: `<div class="card card-tight"><div class="title">${esc(T.titulo(t))}</div><div class="small muted mt-2">${esc([t.client, t.type].filter(Boolean).join(' · '))}</div></div>
@@ -164,7 +170,8 @@
         </div>
         <label class="field mt-3"><span>Legenda</span><textarea class="textarea" name="ig-legenda" rows="5">${esc(t.legenda || t.caption || '')}</textarea></label>
         ${videoDrive ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>Vídeo do Drive:</b> ${videosDrive.length > 1 ? `<select class="select mt-2" name="ig-drive">${videosDrive.map(m => `<option value="${esc(m.id)}" ${m.id === videoDrive.id ? 'selected' : ''}>${esc(m.nome || 'vídeo')}</option>`).join('')}</select><div class="tiny muted mt-1">Este card tem ${videosDrive.length} vídeos. Confira se está marcado o vídeo FINAL, não um bruto.</div>` : esc(videoDrive.nome || 'vídeo')}<div class="muted mt-1">Vai direto do Drive para o Instagram, sem compressão e sem limite de 50 MB (vale o limite do Instagram). Se o servidor ainda não tiver essa função, o Jarvis prepara o vídeo no Mac e comprime só se passar de 50 MB. Para usar outro arquivo, escolha abaixo.</div></div>` : ''}
-        <label class="field mt-3"><span>${ehReel ? (videoDrive ? 'Outro vídeo (opcional, MP4 até 50 MB)' : 'Vídeo final (MP4, até 50 MB)') : 'Imagens do post, na ordem (até 10)'}</span>
+        ${imagensDrive.length ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>${imagensDrive.length} imagem(ns) do Drive, nesta ordem:</b><div class="muted mt-1">${imagensDrive.slice(0, 10).map((m, i) => `${i + 1}. ${esc(m.nome || 'imagem')}`).join('<br>')}</div><div class="muted mt-1">O Dashplasso baixa e converte para JPEG sozinho na hora de agendar. Para usar outros arquivos, escolha abaixo.</div></div>` : ''}
+        <label class="field mt-3"><span>${ehReel ? (videoDrive ? 'Outro vídeo (opcional, MP4 até 50 MB)' : 'Vídeo final (MP4, até 50 MB)') : (imagensDrive.length ? 'Outras imagens (opcional, na ordem, até 10)' : 'Imagens do post, na ordem (até 10)')}</span>
           <input class="input" type="file" name="ig-arquivos" accept="${ehReel ? 'video/mp4,video/quicktime' : 'image/*'}" ${ehReel ? '' : 'multiple'}></label>
         <p class="tiny muted mt-2">Publica no Instagram @${esc(IG_CONTAS[igNorm(t.client)].username || '')}. O post sai sozinho no horário (o Dashplasso confere a cada 5 minutos) e o card vira "Postado" com o link.</p>
         <div class="mt-3" data-ig-conf></div>
@@ -201,7 +208,7 @@
       const dia = s.$('[name=ig-dia]').value, hora = s.$('[name=ig-hora]').value || '18:30';
       const files = [...s.$('[name=ig-arquivos]').files];
       if (!dia) { st('<span style="color:#ffd28a">Escolha o dia.</span>'); return; }
-      if (!files.length && !videoDrive) { st('<span style="color:#ffd28a">Escolha o arquivo final.</span>'); return; }
+      if (!files.length && !videoDrive && !imagensDrive.length) { st('<span style="color:#ffd28a">Escolha o arquivo final.</span>'); return; }
       const quando = new Date(`${dia}T${hora}:00`);
       if (quando.getTime() < Date.now() - 60000) { st('<span style="color:#ffd28a">Esse horário já passou.</span>'); return; }
       if (files.length > 10) { st('<span style="color:#ffd28a">No máximo 10 imagens.</span>'); return; }
@@ -213,6 +220,14 @@
           const sel = s.$('[name=ig-drive]');
           const escolhido = (sel && videosDrive.find(m => m.id === sel.value)) || videoDrive;
           caminhos.push(await servidorLeDrive() ? 'drive:' + escolhido.id : await videoDoDrive(id, escolhido, st));
+        }
+        if (!files.length && imagensDrive.length) {
+          if (!(await servidorLeImagens())) throw new Error('O servidor ainda não sabe baixar imagens do Drive (falta publicar a função instagram-publicar). Escolha os arquivos manualmente.');
+          st(`<span class="live">●</span> Baixando e convertendo ${Math.min(imagensDrive.length, 10)} imagem(ns) do Drive…`);
+          const { data, error } = await App.supabase.functions.invoke('instagram-publicar', { body: { modo: 'importar', ids: imagensDrive.slice(0, 10).map(m => m.id) } });
+          let msg = error && error.message; if (error) { try { msg = (await error.context.json()).erro || msg; } catch (e) { /* mantém a mensagem */ } }
+          if (error || !data || !data.caminhos) throw new Error(msg || 'Não consegui importar as imagens do Drive.');
+          caminhos.push(...data.caminhos);
         }
         for (const [i, f] of files.entries()) {
           const video = /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
