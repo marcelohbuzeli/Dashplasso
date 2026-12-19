@@ -84,10 +84,12 @@
     if (!(window.App && App.supabase && App.user)) return;
     try {
       const { data } = await App.supabase.from('ig_contas').select('cliente,username,ig_id');
-      (data || []).forEach(c => { IG_CONTAS[c.cliente] = c; });
+      if (data) { Object.keys(IG_CONTAS).forEach(k => delete IG_CONTAS[k]); data.forEach(c => { IG_CONTAS[c.cliente] = c; }); }
     } catch (e) { /* sem a tabela ainda: ninguém publica */ }
   }
   carregarContasIG();
+  // a lista é lida ao abrir a página: relê ao voltar para a aba, para um cliente recém-ligado não ficar de fora
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) carregarContasIG(); });
   const igServe = t => igCliente(t) && /reel|v[ií]deo|carrossel|est[aá]tico|foto/i.test(t.type || '');
   function botaoInstagram(t) {
     if (!igServe(t)) return '';
@@ -137,11 +139,21 @@
   function agendarInstagram(id, onDone) {
     const t = DB.get('tasks', id); if (!t) return;
     if (!(window.App && App.supabase && App.user)) { App.toast('Agendar no Instagram só funciona com o banco ligado.', 'warn'); return; }
-    if (!igCliente(t)) { App.toast(`O Instagram de ${t.client || 'este cliente'} não está conectado. Ligue a conta em Empresa > Instagram.`, 'warn'); return; }
+    if (!igCliente(t)) {
+      // pode ser só a lista antiga (cliente ligado depois que a página abriu): relê antes de recusar
+      carregarContasIG().then(() => {
+        if (igCliente(t)) agendarInstagram(id, onDone);
+        else App.toast(`O Instagram de ${t.client || 'este cliente'} não está conectado. Ligue a conta em Empresa > Instagram.`, 'warn');
+      });
+      return;
+    }
     const ig = t.instagram || {};
     const ehReel = /reel|v[ií]deo/i.test(t.type || '');
     // vídeo já carregado do Drive: não precisa escolher o arquivo de novo
-    const videoDrive = ehReel ? ((t.midias || []).find(m => m && m.tipo === 'video' && m.id && m.id !== 'demo-video') || null) : null;
+    // o card pode ter brutos da câmera misturados com o vídeo final: sugere o que NÃO parece bruto (o último, se houver mais de um) e deixa trocar
+    const bruto = m => /^[A-Z]\d{3}_\d{4,}_|^(IMG|MVI|DSC|PXL|MOV|VID|GX|GH|DJI)[_-]?\d/i.test(m.nome || '');
+    const videosDrive = ehReel ? (t.midias || []).filter(m => m && m.tipo === 'video' && m.id && m.id !== 'demo-video') : [];
+    const videoDrive = videosDrive.length ? ([...videosDrive].reverse().find(m => !bruto(m)) || videosDrive[videosDrive.length - 1]) : null;
     const s = UI.sheet({
       title: 'Agendar no Instagram',
       html: `<div class="card card-tight"><div class="title">${esc(T.titulo(t))}</div><div class="small muted mt-2">${esc([t.client, t.type].filter(Boolean).join(' · '))}</div></div>
@@ -151,7 +163,7 @@
           <label class="field"><span>Hora</span><input class="input" type="time" name="ig-hora" value="${esc(ig.hora || T.hora(t) || '18:30')}"></label>
         </div>
         <label class="field mt-3"><span>Legenda</span><textarea class="textarea" name="ig-legenda" rows="5">${esc(t.legenda || t.caption || '')}</textarea></label>
-        ${videoDrive ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>Vídeo do Drive:</b> ${esc(videoDrive.nome || 'vídeo')}<div class="muted mt-1">Vai direto do Drive para o Instagram, sem compressão e sem limite de 50 MB (vale o limite do Instagram). Se o servidor ainda não tiver essa função, o Jarvis prepara o vídeo no Mac e comprime só se passar de 50 MB. Para usar outro arquivo, escolha abaixo.</div></div>` : ''}
+        ${videoDrive ? `<div class="card card-tight mt-3 small"><i class="fa-brands fa-google-drive"></i> <b>Vídeo do Drive:</b> ${videosDrive.length > 1 ? `<select class="select mt-2" name="ig-drive">${videosDrive.map(m => `<option value="${esc(m.id)}" ${m.id === videoDrive.id ? 'selected' : ''}>${esc(m.nome || 'vídeo')}</option>`).join('')}</select><div class="tiny muted mt-1">Este card tem ${videosDrive.length} vídeos. Confira se está marcado o vídeo FINAL, não um bruto.</div>` : esc(videoDrive.nome || 'vídeo')}<div class="muted mt-1">Vai direto do Drive para o Instagram, sem compressão e sem limite de 50 MB (vale o limite do Instagram). Se o servidor ainda não tiver essa função, o Jarvis prepara o vídeo no Mac e comprime só se passar de 50 MB. Para usar outro arquivo, escolha abaixo.</div></div>` : ''}
         <label class="field mt-3"><span>${ehReel ? (videoDrive ? 'Outro vídeo (opcional, MP4 até 50 MB)' : 'Vídeo final (MP4, até 50 MB)') : 'Imagens do post, na ordem (até 10)'}</span>
           <input class="input" type="file" name="ig-arquivos" accept="${ehReel ? 'video/mp4,video/quicktime' : 'image/*'}" ${ehReel ? '' : 'multiple'}></label>
         <p class="tiny muted mt-2">Publica no Instagram @${esc(IG_CONTAS[igNorm(t.client)].username || '')}. O post sai sozinho no horário (o Dashplasso confere a cada 5 minutos) e o card vira "Postado" com o link.</p>
@@ -198,7 +210,9 @@
         const caminhos = [];
         if (!files.length && videoDrive) {
           // preferência: direto do Drive para o Instagram (sem guardar no Supabase, sem limite de 50 MB)
-          caminhos.push(await servidorLeDrive() ? 'drive:' + videoDrive.id : await videoDoDrive(id, videoDrive, st));
+          const sel = s.$('[name=ig-drive]');
+          const escolhido = (sel && videosDrive.find(m => m.id === sel.value)) || videoDrive;
+          caminhos.push(await servidorLeDrive() ? 'drive:' + escolhido.id : await videoDoDrive(id, escolhido, st));
         }
         for (const [i, f] of files.entries()) {
           const video = /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
@@ -213,6 +227,9 @@
         }
         const tipo = ehReel ? 'REELS' : (caminhos.length > 1 ? 'CAROUSEL' : 'IMAGE');
         const legenda = s.$('[name=ig-legenda]').value;
+        // trava contra post duplicado: se este card já tem um agendamento ativo, não cria outro
+        const { data: jaTem } = await App.supabase.from('ig_agendamentos').select('id,publicar_em').eq('task_id', id).in('status', ['agendado', 'processando']).limit(1);
+        if (jaTem && jaTem.length) throw new Error('Este conteúdo já está agendado no Instagram (' + new Date(jaTem[0].publicar_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '). Cancele o agendamento antes de criar outro.');
         const { data, error } = await App.supabase.from('ig_agendamentos').insert({ task_id: id, tipo, legenda, midias: caminhos, publicar_em: quando.toISOString() }).select('id').single();
         if (error) throw new Error(error.message);
         const a = DB.get('tasks', id);
