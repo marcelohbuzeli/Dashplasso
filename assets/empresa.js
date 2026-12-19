@@ -90,7 +90,8 @@
   carregarContasIG();
   // a lista é lida ao abrir a página: relê ao voltar para a aba, para um cliente recém-ligado não ficar de fora
   document.addEventListener('visibilitychange', () => { if (!document.hidden) carregarContasIG(); });
-  const igServe = t => igCliente(t) && /reel|v[ií]deo|carrossel|est[aá]tico|foto/i.test(t.type || '');
+  const temMidia = t => (t.midias || []).some(m => m && m.id && (m.tipo === 'video' || m.tipo === 'imagem'));
+  const igServe = t => igCliente(t) && (/reel|v[ií]deo|carrossel|est[aá]tico|foto/i.test(t.type || '') || temMidia(t));
   function botaoInstagram(t) {
     if (!igServe(t)) return '';
     const ig = t.instagram || {};
@@ -140,7 +141,7 @@
     } finally { try { DB.remove('ig_videos', jobId); } catch (e) { /* o Jarvis já terminou */ } }
   }
 
-  function agendarInstagram(id, onDone) {
+  function agendarInstagram(id, onDone, _buscou) {
     const t = DB.get('tasks', id); if (!t) return;
     if (!(window.App && App.supabase && App.user)) { App.toast('Agendar no Instagram só funciona com o banco ligado.', 'warn'); return; }
     if (!igCliente(t)) {
@@ -152,7 +153,19 @@
       return;
     }
     const ig = t.instagram || {};
-    const ehReel = /reel|v[ií]deo/i.test(t.type || '');
+    if (!_buscou && !temMidia(t) && t.drive && !UI.linkProblema(t.drive)) {
+      App.toast('Buscando os arquivos no Drive…', 'ok');
+      UI.driveBuscar(t.drive).then(m => {
+        const a = DB.get('tasks', id);
+        if (a && Array.isArray(m) && m.length) { a.midias = m; a.midiasEm = new Date().toISOString(); DB.put('tasks', a); DB.flush(); }
+        agendarInstagram(id, onDone, true);
+      }).catch(() => agendarInstagram(id, onDone, true));
+      return;
+    }
+    const _vid = (t.midias || []).some(m => m && m.tipo === 'video' && m.id && m.id !== 'demo-video');
+    const _img = (t.midias || []).some(m => m && m.tipo === 'imagem' && m.id);
+    // decide pelo que há no card: só vídeo(s) => Reels, mesmo que o tipo esteja como Carrossel/A definir
+    const ehReel = /reel|v[ií]deo/i.test(t.type || '') || (_vid && !_img);
     // vídeo já carregado do Drive: não precisa escolher o arquivo de novo
     // o card pode ter brutos da câmera misturados com o vídeo final: sugere o que NÃO parece bruto (o último, se houver mais de um) e deixa trocar
     const bruto = m => /^[A-Z]\d{3}_\d{4,}_|^(IMG|MVI|DSC|PXL|MOV|VID|GX|GH|DJI)[_-]?\d/i.test(m.nome || '');
