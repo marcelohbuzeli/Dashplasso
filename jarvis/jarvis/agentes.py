@@ -124,6 +124,8 @@ class Agentes:
         self.legendas = Legendas(self)   # botão "Escrever legenda" do conteúdo
         from .videos_ig import VideosIG
         self.videos_ig = VideosIG(self)  # vídeo do Drive para agendar no Instagram (comprime até 50 MB)
+        from .previas import Previas
+        self.previas = Previas(self)     # prévias sem som da Galeria do portal do cliente
 
     def ocupado(self) -> bool:
         return any(p.poll() is None for p in self.rodando.values())
@@ -194,6 +196,10 @@ class Agentes:
                 self.videos_ig.verificar(db)
             except Exception as e:  # noqa: BLE001
                 self.log(f"[ig-video] erro: {e}")
+            try:
+                self.previas.verificar(db)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"[prévias] erro: {e}")
 
     def _referencias(self, db, t: dict) -> list[dict]:
         out = []

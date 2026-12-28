@@ -42,6 +42,23 @@
   .ci .s { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
   .lg { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.05); }
   .lg i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; }
+  /* ---------- galeria (feed) ---------- */
+  .feed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; grid-auto-flow: row dense; align-items: start; }
+  @media (min-width: 640px) { .feed { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; } }
+  @media (min-width: 900px) { .feed { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .feed-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .feed-midia { position: relative; aspect-ratio: 3/4; border-radius: 8px; overflow: hidden; background: #111; }
+  .feed-midia img, .feed-midia video, .feed-midia iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+  .feed-midia video { opacity: 0; }
+  .feed-midia [hidden] { display: none; }
+  .feed-midia video.tocando { opacity: 1; }
+  .feed-midia .tipo { position: absolute; top: 7px; right: 8px; color: #fff; font-size: 13px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); pointer-events: none; }
+  .feed-ver { position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; z-index: 1; }
+  /* assistindo: o card cresce na própria grade, sem janela por cima */
+  .feed-item.aberto { grid-column: span 2; grid-row: span 2; }
+  .feed-item.aberto .feed-midia { aspect-ratio: 9/16; }
+  .feed-item .btn { width: 100%; justify-content: center; white-space: nowrap; }
+  .feed-data { font-size: 11px; color: var(--ink-3); text-align: center; }
 </style>
 <link rel="icon" href="assets/icons/favicon-empresa.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon-empresa-32.png" sizes="32x32" type="image/png">
@@ -63,6 +80,10 @@
   <div class="seg mb-4" id="abas"></div>
   <section id="v-rot" class="hidden"><div id="rot-topo"></div><div id="rot-lista" class="stack"></div></section>
   <section id="v-aprovar"><div id="lista" class="stack"></div></section>
+  <section id="v-gal" class="hidden">
+    <div class="mb-3"><div class="eyebrow">Tudo o que já foi postado no seu feed</div><div class="h2 mt-1">Galeria</div><p class="small muted mt-1">Do mais recente para o mais antigo. Toque no vídeo para assistir ou em Baixar para salvar.</p></div>
+    <div class="feed" id="feed"></div>
+  </section>
   <section id="v-res" class="hidden">
     <div class="row-between mb-3" style="flex-wrap:wrap;gap:10px">
       <div><div class="eyebrow">Acompanhe seu perfil ao vivo</div><div class="h2 mt-1">Resultados</div></div>
@@ -236,16 +257,76 @@
     const temRot = all.some(t => t.aprovRoteiro);
     $('kpis').innerHTML = [...(temRot ? [['roteiro', rotPend]] : []), ['aprovar', para.length], ['ajuste', cont('ajuste')], ['aprovado', cont('aprovado')], ['agendado', cont('agendado')], ['postado', cont('postado')]].map(([k, n]) => `<div class="card stat"><span class="label">${EST[k].l}</span><span class="value">${n}</span></div>`).join('');
     if (!aba) aba = rotPend ? 'rot' : para.length ? 'aprovar' : 'cal';
-    $('abas').innerHTML = `${temRot ? `<button data-a="rot" class="${aba === 'rot' ? 'on' : ''}"><i class="fa-solid fa-file-pen"></i>Roteiros<span class="count">${rotPend}</span></button>` : ''}<button data-a="aprovar" class="${aba === 'aprovar' ? 'on' : ''}"><i class="fa-solid fa-check"></i>Conteúdo final<span class="count">${para.length}</span></button><button data-a="cal" class="${aba === 'cal' ? 'on' : ''}"><i class="fa-regular fa-calendar"></i>Calendário</button><button data-a="res" class="${aba === 'res' ? 'on' : ''}"><i class="fa-solid fa-chart-line"></i>Resultados</button>`;
+    $('abas').innerHTML = `${temRot ? `<button data-a="rot" class="${aba === 'rot' ? 'on' : ''}"><i class="fa-solid fa-file-pen"></i>Roteiros<span class="count">${rotPend}</span></button>` : ''}<button data-a="aprovar" class="${aba === 'aprovar' ? 'on' : ''}"><i class="fa-solid fa-check"></i>Conteúdo final<span class="count">${para.length}</span></button><button data-a="cal" class="${aba === 'cal' ? 'on' : ''}"><i class="fa-regular fa-calendar"></i>Calendário</button><button data-a="gal" class="${aba === 'gal' ? 'on' : ''}"><i class="fa-solid fa-table-cells"></i>Galeria</button><button data-a="res" class="${aba === 'res' ? 'on' : ''}"><i class="fa-solid fa-chart-line"></i>Resultados</button>`;
     $('abas').querySelectorAll('button').forEach(b => b.onclick = () => { aba = b.dataset.a; render(); });
     $('v-rot').classList.toggle('hidden', aba !== 'rot');
     $('v-aprovar').classList.toggle('hidden', aba !== 'aprovar');
     $('v-cal').classList.toggle('hidden', aba !== 'cal');
     $('v-res').classList.toggle('hidden', aba !== 'res');
+    $('v-gal').classList.toggle('hidden', aba !== 'gal');
     if (aba === 'rot') renderRoteiros(all);
     else if (aba === 'aprovar') renderAprovar(para);
+    else if (aba === 'gal') renderGaleria(all);
     else if (aba === 'res') { if (resCache) renderResultados(); else carregarResultados(); }
     else renderCal(all);
+  }
+
+  // ---------- Galeria: o que já foi postado no feed (sem stories), mais recente primeiro ----------
+  // prévia = trecho curto e sem som de cada vídeo, gerado pelo Jarvis (bucket público "previas", nome = id do Drive)
+  const previaUrl = id => `${window.PLASSO_CONFIG.PREVIAS_URL || window.PLASSO_CONFIG.SUPABASE_URL + '/storage/v1/object/public/previas'}/${encodeURIComponent(id)}.mp4`;
+  // nomes de arquivo da câmera: quando há um vídeo final junto, o bruto não vai para o cliente
+  const BRUTO = /^[A-Z]\d{3}_\d{4,}_|^(IMG|MVI|DSC|PXL|MOV|VID|GX|GH|DJI)[_-]?\d/i;
+  function finalDoPost(t) {
+    const ms = (t.midias || []).filter(m => m && m.id && (m.tipo === 'video' || m.tipo === 'imagem'));
+    const videos = ms.filter(m => m.tipo === 'video');
+    if (videos.length && videos.length === ms.length) return [[...videos].reverse().find(m => !BRUTO.test(m.nome || '')) || videos[videos.length - 1]];
+    return ms;
+  }
+  let olho = null;
+  function renderGaleria(all) {
+    // sem arquivo nem link não há o que mostrar ou baixar
+    const posts = all.filter(t => estado(t) === 'postado' && !/stor(y|ies)/i.test(t.type || '') && (finalDoPost(t).length || UI.linkOk(t.drive)))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (T.hora(b) || '').localeCompare(T.hora(a) || ''));
+    if (olho) olho.disconnect();
+    $('feed').innerHTML = posts.map(t => {
+      let ms = finalDoPost(t);
+      // sem arquivos carregados: link direto de um arquivo de vídeo no Drive
+      const solto = !ms.length && /reel|v[ií]deo/i.test(t.type || '') && String(t.drive || '').match(/\/file\/d\/([A-Za-z0-9_-]{10,})/);
+      if (solto) ms = [{ id: solto[1], nome: '', tipo: 'video' }];
+      const m = ms[0];
+      const video = m && m.tipo === 'video';
+      const capa = m ? UI.capaUrl({ midias: [m] }) : '';
+      const titulo = esc(T.titulo(t));
+      const baixar = ms.length ? UI.botoesBaixar({ midias: ms }, { classe: 'btn btn-white btn-sm' }).replace(/Baixar \((\d+) arquivos\)/, 'Baixar ($1)')
+        : UI.linkOk(t.drive) ? `<a class="btn btn-ghost btn-sm" href="${esc(t.drive)}" target="_blank" rel="noopener"><i class="fa-brands fa-google-drive"></i> Abrir</a>` : '';
+      return `<article class="feed-item">
+        <div class="feed-midia" title="${titulo}">
+          ${capa ? `<img src="${capa}" alt="${titulo}" loading="lazy" onerror="this.remove()">` : `<div class="tiny muted center" style="padding:40% 8px 0">${titulo}</div>`}
+          ${video ? `<video data-previa="${esc(m.id)}" muted loop playsinline preload="none"></video><button class="feed-ver" data-assistir="${esc(m.id)}" aria-label="Assistir ${titulo}"></button>` : ''}
+          ${video ? '<span class="tipo"><i class="fa-solid fa-play"></i></span>' : ms.length > 1 ? '<span class="tipo"><i class="fa-solid fa-clone"></i></span>' : ''}
+        </div>
+        ${baixar}
+        <div class="feed-data">${t.date ? UI.dataBR(t.date) : ''}</div>
+      </article>`;
+    }).join('');
+    if (!posts.length) $('feed').innerHTML = '<div class="card empty" style="grid-column:1/-1"><i class="fa-solid fa-table-cells"></i>Seus posts aparecem aqui assim que forem publicados.</div>';
+    // só baixa e toca a prévia do que está na tela
+    olho = new IntersectionObserver(itens => itens.forEach(({ target: v, isIntersecting }) => {
+      if (!isIntersecting) { v.pause(); return; }
+      if (!v.src) { v.muted = true; v.onplaying = () => v.classList.add('tocando'); v.onerror = () => v.remove(); v.src = previaUrl(v.dataset.previa); }
+      v.play().catch(() => {});
+    }), { rootMargin: '120px' });
+    $('feed').querySelectorAll('[data-previa]').forEach(v => olho.observe(v));
+    // tocar no vídeo: o card cresce ali mesmo e abre o player com som; tocar em outro fecha o anterior
+    $('feed').querySelectorAll('[data-assistir]').forEach(b => b.onclick = () => {
+      const esconder = (box, sim) => box.querySelectorAll('img,video,.feed-ver,.tipo').forEach(x => { x.hidden = sim; if (x.tagName === 'VIDEO') sim ? x.pause() : x.play().catch(() => {}); });
+      $('feed').querySelectorAll('.aberto').forEach(card => { card.classList.remove('aberto'); const box = card.querySelector('.feed-midia'); box.querySelector('iframe').remove(); esconder(box, false); });
+      const box = b.parentElement;
+      esconder(box, true);
+      box.closest('.feed-item').classList.add('aberto');
+      box.insertAdjacentHTML('beforeend', `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(b.dataset.assistir)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`);
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   }
 
   // ---------- Resultados: só as métricas já salvas da conta do cliente (função portal_metricas) ----------
