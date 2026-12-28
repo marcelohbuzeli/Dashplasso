@@ -1,6 +1,6 @@
 /* =====================================================================
    Plassô — interface compartilhada
-   - Menu inferior (dock) com as 4 abas e a cor de cada uma
+   - Menu inferior (dock) com as abas e a cor de cada uma
    - Sub-navegação da Empresa
    - Folha/modal (sobe de baixo no celular, centralizada no desktop)
    - Utilidades de formato e regras comuns de tarefas/eventos
@@ -14,7 +14,8 @@
     { id: 'empresa', href: 'empresa.html', icon: 'fa-briefcase', label: 'Empresa', color: '#3d5bff', ink: '#ffffff' },
     { id: 'crm', href: 'crm.html', icon: 'fa-bullseye', label: 'CRM', color: '#fe2e4b', ink: '#ffffff' },
     { id: 'fin', href: 'finance.html', icon: 'fa-wallet', label: 'Financeiro', color: '#2bf0b4', ink: '#03140e' },
-    { id: 'jarvis', href: 'jarvis.html', icon: 'fa-circle-dot', label: 'Jarvis', color: '#22e4ff', ink: '#00151a' }
+    { id: 'jarvis', href: 'jarvis.html', icon: 'fa-circle-dot', label: 'Jarvis', color: '#22e4ff', ink: '#00151a' },
+    { id: 'estudos', href: 'estudos.html', icon: 'fa-graduation-cap', label: 'Estudos', color: '#ffd43b', ink: '#1f1600' }
   ];
   const EMPRESA_SUB = [
     { id: 'geral', href: 'empresa.html', label: 'Visão geral', icon: 'fa-chart-simple' },

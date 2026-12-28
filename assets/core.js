@@ -249,8 +249,15 @@
       if (!configured || MODE !== 'app' || !sb || !user) return false;
       await queue;
       if (pending) return false;
-      const { data, error } = await sb.from('records').select('collection,id,data').in('collection', cols);
-      if (error || pending) return false;
+      // de 1000 em 1000 (limite do banco), para nunca trocar a memória por uma lista cortada
+      const data = [];
+      for (let from = 0; ; from += 1000) {
+        const r = await sb.from('records').select('collection,id,data').in('collection', cols).order('collection').order('id').range(from, from + 999);
+        if (r.error) return false;
+        data.push(...r.data);
+        if (r.data.length < 1000) break;
+      }
+      if (pending) return false;
       const fresh = {};
       data.forEach(r => {
         if (r.id === '__value') fresh[r.collection] = { __scalar: r.data.v };
@@ -273,7 +280,7 @@
   // Coleções pesadas que só uma página usa ficam de fora do carregamento geral.
   // A página que precisa delas pede no <body data-colecoes="crm_perdidos">. Gravar numa coleção
   // que não foi carregada é seguro: a sincronização só apaga o que ela mesma carregou.
-  const LAZY = ['crm_perdidos', 'backup', 'pirata_anuncios', 'trends'];
+  const LAZY = ['crm_perdidos', 'backup', 'pirata_anuncios', 'trends', 'estudos_itens', 'estudos_notas', 'estudos_sessoes'];
   const lazyFora = () => { const quer = String((document.body && document.body.dataset.colecoes) || '').split(','); return LAZY.filter(c => !quer.includes(c)); };
   async function loadAll() {
     let from = 0; const size = 1000;

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0c03">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Plassô | Estudos</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.core.css">
+<link rel="stylesheet" href="assets/ui.css?v=18">
+<link rel="stylesheet" href="assets/estudos.css?v=1">
+<link rel="icon" href="assets/icons/favicon-estudos.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+</head>
+<body data-theme="estudos" data-colecoes="estudos_itens,estudos_notas,estudos_sessoes">
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="brand-mark"><i class="fa-solid fa-graduation-cap"></i></div><div><div class="brand-name">Estudos</div><div class="brand-sub">Plassô Marketing</div></div></div>
+    <div class="row">
+      <button class="chip-btn" id="b-mais" aria-label="Adicionar"><i class="fa-solid fa-plus"></i></button>
+      <button class="chip-btn" onclick="UI.menu()" aria-label="Menu"><i class="fa-solid fa-ellipsis"></i></button>
+    </div>
+  </header>
+  <nav class="seg subnav" id="est-abas" aria-label="Seções de Estudos"></nav>
+  <main id="est-tela"></main>
+</div>
+<div class="est-flutuante" id="est-flutuante" hidden><span class="dot"></span><b class="num">00:00:00</b><button class="btn btn-accent btn-sm"><i class="fa-solid fa-stop"></i> Parar</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=16" data-mode="app"></script>
+<script src="assets/ui.js?v=22"></script>
+<script src="assets/estudos-editor.js?v=1"></script>
+<script src="assets/estudos-mapa.js?v=1"></script>
+<script src="assets/estudos.js?v=1"></script>
+<script type="text/plain" data-app>
+  UI.mount({ tab: 'estudos' });
+  Estudos.iniciar();
+</script>
+</body>
+</html>
