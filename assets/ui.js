@@ -14,8 +14,9 @@
     { id: 'empresa', href: 'empresa.html', icon: 'fa-briefcase', label: 'Empresa', color: '#3d5bff', ink: '#ffffff' },
     { id: 'crm', href: 'crm.html', icon: 'fa-bullseye', label: 'CRM', color: '#fe2e4b', ink: '#ffffff' },
     { id: 'fin', href: 'finance.html', icon: 'fa-wallet', label: 'Financeiro', color: '#2bf0b4', ink: '#03140e' },
-    { id: 'jarvis', href: 'jarvis.html', icon: 'fa-circle-dot', label: 'Jarvis', color: '#22e4ff', ink: '#00151a' },
-    { id: 'estudos', href: 'estudos.html', icon: 'fa-graduation-cap', label: 'Estudos', color: '#ffd43b', ink: '#1f1600' }
+    { id: 'estudos', href: 'estudos.html', icon: 'fa-graduation-cap', label: 'Estudos', color: '#ffd43b', ink: '#1f1600' },
+    { id: 'metas', href: 'metas.html', icon: 'fa-flag-checkered', label: 'Metas', color: '#ffffff', ink: '#0b0b0d' },
+    { id: 'jarvis', href: 'jarvis.html', icon: 'fa-circle-dot', label: 'Jarvis', color: '#22e4ff', ink: '#00151a' }
   ];
   const EMPRESA_SUB = [
     { id: 'geral', href: 'empresa.html', label: 'Visão geral', icon: 'fa-chart-simple' },
