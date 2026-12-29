@@ -78,7 +78,8 @@
 .est-barra button:hover { background: var(--glass-2); color: #fff; }
 .est-barra button.on { background: var(--accent); color: var(--on-accent); }
 .est-barra .sep { flex: 0 0 1px; height: 20px; background: var(--line-2); margin: 0 4px; }
-@media (max-width: 600px) { .est-barra { flex-wrap: wrap; justify-content: space-between; } .est-barra .sep { display: none; } .est-barra button { width: 34px; height: 34px; } }
+/* no celular a barra quebra em duas linhas, com 10 botões em cada */
+@media (max-width: 600px) { .est-barra { flex-wrap: wrap; } .est-barra .sep { display: none; } .est-barra button { flex: 0 0 calc((100% - 18px) / 10); height: 34px; } }
 .est-pop { position: absolute; left: 0; right: 0; top: calc(100% + 6px); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 16px; background: #1b170a; border: 1px solid var(--line-2); box-shadow: 0 18px 40px -16px #000; }
 .est-pop[hidden] { display: none; }
 .est-pop .input { flex: 1; min-height: 38px; padding: 8px 12px; }
@@ -107,6 +108,33 @@
 .est-editor .ql-editor img:not([src]) { width: 100%; height: 140px; background: var(--glass); }
 .est-editor.escondido { filter: blur(9px); pointer-events: none; user-select: none; -webkit-user-select: none; }
 .est-editor.leitura .ql-editor { min-height: 0; padding: 0; }
+
+/* a anotação é uma pilha de editores; com colunas: texto, [coluna | coluna], texto */
+.est-editor .ql-container { font: inherit; height: auto; }
+.est-editor.varios .ql-editor { min-height: 0; padding: 4px 2px; }
+.est-editor.varios > .est-seg:first-child .ql-editor { padding-top: 14px; }
+.est-editor.varios > .est-seg:last-child .ql-editor { min-height: 140px; }
+.est-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 8px 0; }
+.est-col { min-width: 0; border: 1px dashed var(--line-2); border-radius: 14px; }
+.est-col:focus-within { border-style: solid; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.est-editor .est-col .ql-editor { min-height: 96px; padding: 10px 12px; overflow-wrap: anywhere; }
+.est-editor .est-col .ql-editor.ql-blank::before { left: 12px; right: 12px; }
+.est-editor.leitura .est-col { border-style: solid; border-color: var(--line); }
+.est-editor.leitura .est-col .ql-editor { min-height: 0; padding: 10px 12px; }
+@media (max-width: 560px) { .est-colunas { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+/* tabela: primeira linha como cabeçalho; rola de lado quando não cabe */
+.est-tabela-bloco { margin: 10px 0; }
+.est-tabela-rolagem { overflow-x: auto; }
+.est-tabela { width: 100%; min-width: calc(var(--cols, 3) * 108px); table-layout: fixed; border-collapse: collapse; }
+.est-tabela td { border: 1px solid var(--line-2); vertical-align: top; padding: 0; }
+.est-tabela tr:first-child td { background: var(--glass); font-weight: 600; }
+.est-tabela td:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.est-editor .est-tabela .ql-editor { min-height: 40px; padding: 8px 10px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.est-editor.leitura .est-tabela .ql-editor { min-height: 0; padding: 8px 10px; }
+.est-editor .est-tabela .ql-editor ol, .est-editor .est-col .ql-editor ol { padding-left: 0; }
+.est-tabela-acoes { display: none; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.est-tabela-bloco.ativa > .est-tabela-acoes { display: flex; }
 .est-dica { margin: 0; }
 @media (hover: none) { .est-dica { display: none; } }
 
