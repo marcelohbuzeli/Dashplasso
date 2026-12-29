@@ -22,7 +22,7 @@
     const tema = t => no('t:' + t, 'tema', t, null).id;
     const noDaNota = new Map();
     itens().forEach(it => {
-      no('i:' + it.id, 'item', it.titulo, '/i/' + it.id);
+      no('i:' + it.id, 'item', it.titulo, '/i/' + it.id).concluido = !!it.concluidoEm;
       (it.temas || []).forEach(t => liga('i:' + it.id, tema(t)));
     });
     notas().forEach(n => {
@@ -85,7 +85,7 @@
     arestas.forEach(l => { l.el = cria('line', { class: 'lig' + (l.manual ? ' manual' : '') }, gl); });
     const raio = n => n.tipo === 'tema' ? 15 + Math.min(10, n.grau) : n.tipo === 'item' ? 12 : 7;
     nos.forEach(n => {
-      n.el = cria('g', { class: 'no t-' + n.tipo, tabindex: 0, role: 'button', 'aria-label': n.rotulo }, gn);
+      n.el = cria('g', { class: 'no t-' + n.tipo + (n.concluido ? ' concluido' : ''), tabindex: 0, role: 'button', 'aria-label': n.rotulo }, gn);
       cria('circle', { r: raio(n) }, n.el);
       cria('text', { y: raio(n) + 13, 'text-anchor': 'middle' }, n.el).textContent = curto(n.rotulo);
     });

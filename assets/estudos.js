@@ -14,13 +14,14 @@
 
   const TIPOS = {
     curso: { nome: 'Curso', icone: 'fa-graduation-cap', partes: true, parte: 'aula', plural: 'aulas', link: 'Link do curso', abrir: 'Abrir curso' },
+    masterclass: { nome: 'Masterclass', icone: 'fa-chalkboard-user', partes: false, fem: true, oque: 'a masterclass', link: 'Link da masterclass (opcional)', abrir: 'Abrir masterclass' },
     livro: { nome: 'Livro', icone: 'fa-book', partes: true, parte: 'capítulo', plural: 'capítulos', link: 'Link (opcional)', abrir: 'Abrir link' },
-    artigo: { nome: 'Artigo', icone: 'fa-newspaper', partes: false, link: 'Link do artigo', abrir: 'Abrir artigo' },
-    video: { nome: 'Vídeo', icone: 'fa-circle-play', partes: false, link: 'Link do vídeo', abrir: 'Abrir vídeo' }
+    artigo: { nome: 'Artigo', icone: 'fa-newspaper', partes: false, oque: 'o artigo', link: 'Link do artigo', abrir: 'Abrir artigo' },
+    video: { nome: 'Vídeo', icone: 'fa-circle-play', partes: false, oque: 'o vídeo', link: 'Link do vídeo', abrir: 'Abrir vídeo' }
   };
   const STATUS = ['fila', 'andamento', 'anotada', 'revisada'];
   const nomeStatus = (s, tipo) => {
-    const ver = tipo === 'curso' || tipo === 'video';
+    const ver = tipo === 'curso' || tipo === 'video' || tipo === 'masterclass';
     return { fila: ver ? 'Para assistir' : tipo ? 'Para ler' : 'Começando', andamento: ver ? 'Assistindo' : tipo ? 'Lendo' : 'Escrevendo', anotada: 'Anotada', revisada: 'Revisada' }[s] || s;
   };
   const TEMAS_PADRAO = ['Marketing', 'Vendas', 'Inteligência artificial', 'Neurociência', 'Design', 'Gestão'];
@@ -38,6 +39,17 @@
   const tituloNota = n => n.titulo || 'Sem título';
   const devidas = () => notas().filter(n => n.revisao && n.revisao.proxima <= hoje()).sort((a, b) => a.revisao.proxima.localeCompare(b.revisao.proxima));
   const linkSeguro = l => UI.linkOk(l) ? String(l).trim() : '';
+
+  // concluído: o curso (ou masterclass, artigo…) terminou e fica verde; dá para reabrir
+  const concluido = it => !!(it && it.concluidoEm);
+  const feitoTxt = it => TIPOS[it.tipo].fem ? 'Concluída' : 'Concluído';
+  function concluir(it, sim) {
+    it.concluidoEm = sim ? hoje() : '';
+    DB.put('estudos_itens', it);
+    if (sim) App.toast(`${TIPOS[it.tipo].nome} ${feitoTxt(it).toLowerCase()}.`, 'ok');
+    rota();
+  }
+  const pintar = it => $('est-tela').classList.toggle('est-verde', concluido(it));
 
   function salvarNota(n) { n.atualizadoEm = agoraISO(); DB.put('estudos_notas', n); }
   function novaNota(campos) {
@@ -104,7 +116,8 @@
   function capaHTML(it, cls = '') {
     const src = it.capaPath ? Ed.urlDe(it.capaPath) : (it.capaData || linkSeguro(it.capaUrl));
     const img = (src || it.capaPath) ? `<img alt="" referrerpolicy="no-referrer" ${src ? `src="${esc(src)}"` : ''} ${it.capaPath ? `data-capa="${esc(it.capaPath)}"` : ''} onerror="this.remove()">` : '';
-    return `<div class="est-capa ${cls}"><div class="auto c${tom(it.id)}"><i class="fa-solid ${TIPOS[it.tipo].icone}"></i><span>${esc(it.titulo)}</span></div>${img}</div>`;
+    const fim = concluido(it);
+    return `<div class="est-capa ${cls} ${fim ? 'concluido' : ''} ${img ? 'com-img' : ''}"><div class="auto c${tom(it.id)}"><i class="fa-solid ${TIPOS[it.tipo].icone}"></i><span>${esc(it.titulo)}</span></div>${img}${fim ? `<span class="est-selo"><i class="fa-solid fa-check"></i> ${feitoTxt(it)}</span>` : ''}</div>`;
   }
   async function hidratarCapas() {
     const imgs = [...document.querySelectorAll('img[data-capa]')];
@@ -142,11 +155,11 @@
     const T = TIPOS[tipo];
     const d = it ? { ...it, temas: [...(it.temas || [])] } : { id: App.uid('ei_'), tipo, titulo: '', link: '', capaPath: '', capaData: '', capaUrl: '', temas: [], criadoEm: agoraISO() };
     const s = UI.sheet({
-      title: (it ? 'Editar ' : 'Novo ') + T.nome.toLowerCase(),
+      title: (it ? 'Editar ' : T.fem ? 'Nova ' : 'Novo ') + T.nome.toLowerCase(),
       html: `<div class="stack">
         <label class="field"><span>${T.link}</span><input class="input" id="f-link" type="url" inputmode="url" placeholder="https://…" value="${esc(d.link)}"></label>
         <div class="small muted" id="f-aviso" hidden></div>
-        <label class="field"><span>Título</span><input class="input" id="f-titulo" value="${esc(d.titulo)}" placeholder="Nome do ${T.nome.toLowerCase()}"></label>
+        <label class="field"><span>Título</span><input class="input" id="f-titulo" value="${esc(d.titulo)}" placeholder="Nome d${T.fem ? 'a' : 'o'} ${T.nome.toLowerCase()}"></label>
         <div class="field"><span>Temas</span><div id="f-temas"></div></div>
         <div class="field"><span>Capa</span>
           <div class="est-capa-form"><div id="f-capa"></div>
@@ -225,16 +238,84 @@
       title: 'Adicionar',
       html: `<div class="list">
         ${op('curso', 'fa-graduation-cap', 'Curso', 'Com capa e uma anotação para cada aula')}
+        ${op('masterclass', 'fa-chalkboard-user', 'Masterclass', 'Uma aula grande, com a sua anotação')}
         ${op('artigo', 'fa-newspaper', 'Artigo', 'Cole o link: capa e título vêm sozinhos')}
         ${op('video', 'fa-circle-play', 'Vídeo', 'Uma anotação para um vídeo solto')}
         ${op('livro', 'fa-book', 'Livro', 'Com uma anotação para cada capítulo')}
         ${op('solta', 'fa-note-sticky', 'Anotação solta', 'Uma ideia que não é de nenhum curso')}
+        ${op('tempo', 'fa-clock', 'Tempo de estudo', 'Esqueceu o cronômetro? Lance as horas aqui')}
       </div>`
     });
     s.$$('[data-novo]').forEach(b => b.onclick = () => {
       s.close();
-      setTimeout(() => b.dataset.novo === 'solta' ? ir('/n/' + novaNota({ status: 'andamento' }).id) : formItem(b.dataset.novo), 220);
+      const k = b.dataset.novo;
+      setTimeout(() => k === 'solta' ? ir('/n/' + novaNota({ status: 'andamento' }).id) : k === 'tempo' ? lancarTempo() : formItem(k), 220);
     });
+  }
+
+  // ---------- tempo estudado ----------
+  const fmtMin = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+  const sessoes = () => DB.list('estudos_sessoes');
+  const itemDaSessao = s => s.itemId || (nota(s.notaId) || {}).itemId || null;
+  const tempoDe = itemId => sessoes().filter(s => itemDaSessao(s) === itemId).reduce((a, s) => a + s.min, 0);
+  const tempoDaNota = id => sessoes().filter(s => s.notaId === id).reduce((a, s) => a + s.min, 0);
+
+  // soma (ou tira, se negativo) no hábito "Estudos" daquele dia
+  async function somarNoHabito(data, min) {
+    await DB.reload(['life_habitos', 'life_registros']);
+    const h = habito();
+    if (!h) return;
+    const id = data + '_' + h.id, atual = Number((DB.get('life_registros', id) || {}).valor) || 0;
+    if (h.tipo === 'check') { if (min > 0) DB.put('life_registros', { id, data, habitoId: h.id, valor: 1 }); return; }
+    const soma = /^h|hora/i.test(h.unidade || '') ? Math.round(min / 6) / 10 : min;
+    DB.put('life_registros', { id, data, habitoId: h.id, valor: Math.max(0, Math.round((atual + soma) * 10) / 10) });
+  }
+
+  // lançar à mão o que foi estudado sem o cronômetro (e apagar um lançamento errado)
+  function lancarTempo(de = {}) {
+    const lista = [...itens()].sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+    const nomeDe = x => { const it = item(itemDaSessao(x)); if (it) return it.titulo; const n = nota(x.notaId); return n ? tituloNota(n) : 'Estudo geral'; };
+    const s = UI.sheet({
+      title: 'Lançar tempo de estudo',
+      html: `<div class="stack">
+        <div class="est-duracao">
+          <label class="field"><span>Horas</span><input class="input" id="t-h" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+          <label class="field"><span>Minutos</span><input class="input" id="t-m" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+        </div>
+        <label class="field"><span>Dia em que estudou</span><input class="input" id="t-data" type="date" value="${hoje()}" max="${hoje()}"></label>
+        <label class="field"><span>O que você estudou</span><select class="select" id="t-item"><option value="">Estudo geral</option>${lista.map(i => `<option value="${esc(i.id)}" ${i.id === de.itemId ? 'selected' : ''}>${esc(i.titulo)}</option>`).join('')}</select></label>
+        <div id="t-hist"></div>
+      </div>`,
+      foot: '<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-accent" id="t-ok">Lançar</button>'
+    });
+    const historico = () => {
+      const quando = x => x.data + String(x.fim || x.criadoEm || '');
+      const ultimos = [...sessoes()].sort((a, b) => quando(b).localeCompare(quando(a))).slice(0, 6);
+      s.$('#t-hist').innerHTML = ultimos.length ? `<div class="eyebrow">Últimos lançamentos</div>${ultimos.map(x => `<div class="row est-acao"><span class="grow truncate">${UI.diaMes(x.data)} · <b>${fmtMin(x.min)}</b> · ${esc(nomeDe(x))}</span><button type="button" class="chip-btn" data-x="${esc(x.id)}" aria-label="Apagar lançamento"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}` : '';
+      s.$$('[data-x]').forEach(b => b.onclick = async () => {
+        const x = DB.get('estudos_sessoes', b.dataset.x);
+        if (!x || !confirm(`Apagar o lançamento de ${fmtMin(x.min)} (${UI.diaMes(x.data)})? Ele sai também do total do dia.`)) return;
+        DB.remove('estudos_sessoes', x.id);
+        await somarNoHabito(x.data, -x.min);
+        historico(); rota();
+      });
+    };
+    historico();
+    s.$('#t-ok').onclick = async () => {
+      const min = Math.round((Number(s.$('#t-h').value) || 0) * 60 + (Number(s.$('#t-m').value) || 0));
+      const data = s.$('#t-data').value;
+      if (min < 1) { App.toast('Diga quanto tempo: horas, minutos ou os dois.', 'warn'); return; }
+      if (!data || data > hoje()) { App.toast('Escolha um dia até hoje.', 'warn'); return; }
+      if (min > 960) { App.toast('Mais de 16 horas num dia? Confira os números.', 'warn'); return; }
+      if (min > 360 && !confirm(`Lançar ${fmtMin(min)} de estudo?`)) return;
+      const itemId = s.$('#t-item').value || null;
+      const notaId = itemId === (de.itemId || null) ? de.notaId || null : null;
+      s.close();
+      DB.put('estudos_sessoes', { id: App.uid('es_'), data, min, itemId, notaId, manual: true, criadoEm: agoraISO() });
+      await somarNoHabito(data, min);
+      App.toast(`+${fmtMin(min)} de estudo`, 'ok');
+      rota();
+    };
   }
 
   // ---------- cronômetro (soma no hábito "Estudos" da Home) ----------
@@ -257,14 +338,8 @@
     let min = Math.round((Date.now() - t.inicio) / 60000);
     if (min < 1) { App.toast('Menos de 1 minuto: não contei.'); rota(); return; }
     if (min > 180 && !confirm(`O cronômetro ficou ligado por ${min} minutos. Contar tudo isso como estudo?`)) { rota(); return; }
-    DB.put('estudos_sessoes', { id: App.uid('es_'), data: hoje(), inicio: new Date(t.inicio).toISOString(), fim: agoraISO(), min, notaId: t.notaId });
-    await DB.reload(['life_habitos', 'life_registros']);
-    const h = habito();
-    if (h) {
-      const id = hoje() + '_' + h.id, atual = Number((DB.get('life_registros', id) || {}).valor) || 0;
-      const valor = h.tipo === 'check' ? 1 : atual + (/^h|hora/i.test(h.unidade || '') ? Math.round(min / 6) / 10 : min);
-      DB.put('life_registros', { id, data: hoje(), habitoId: h.id, valor });
-    }
+    DB.put('estudos_sessoes', { id: App.uid('es_'), data: hoje(), inicio: new Date(t.inicio).toISOString(), fim: agoraISO(), min, notaId: t.notaId, itemId: (nota(t.notaId) || {}).itemId || null });
+    await somarNoHabito(hoje(), min);
     App.toast(`+${min} min de estudo`, 'ok');
     rota();
   }
@@ -283,16 +358,20 @@
     return { total: ns.length, feitas, pct: ns.length ? Math.round(feitas * 100 / ns.length) : 0 };
   }
   function cartaoItem(it) {
-    const T = TIPOS[it.tipo];
+    const T = TIPOS[it.tipo], fim = concluido(it);
     let rodape;
-    if (T.partes) {
+    if (fim) {
+      rodape = `<div class="est-feito-linha"><i class="fa-solid fa-circle-check"></i> ${feitoTxt(it)} em ${UI.diaMes(it.concluidoEm)}</div>`;
+    } else if (T.partes) {
       const p = progresso(it);
       rodape = `<div class="small muted">${p.total ? `${p.feitas} de ${p.total} ${p.total === 1 ? T.parte : T.plural}` : `Sem ${T.plural} ainda`}</div><div class="bar mt-2"><span style="width:${p.pct}%"></span></div>`;
     } else {
       const n = notasDe(it.id)[0];
       rodape = `<div class="wrap-row">${pill(n ? n.status : 'fila', it.tipo)}</div>`;
     }
-    return `<a class="est-card" href="#/i/${esc(it.id)}">${capaHTML(it)}<div class="corpo"><div class="eyebrow">${T.nome}</div><div class="titulo">${esc(it.titulo)}</div>${rodape}</div></a>`;
+    const tempo = tempoDe(it.id);
+    if (tempo) rodape += `<div class="small muted mt-2"><i class="fa-solid fa-clock"></i> ${fmtMin(tempo)} de estudo</div>`;
+    return `<a class="est-card ${fim ? 'concluido' : ''}" href="#/i/${esc(it.id)}">${capaHTML(it)}<div class="corpo"><div class="eyebrow">${T.nome}</div><div class="titulo">${esc(it.titulo)}</div><div class="rodape">${rodape}</div></div></a>`;
   }
   function linhaNota(n, extra = '') {
     const it = item(n.itemId);
@@ -308,7 +387,8 @@
       <div class="grid md-g-3">
         <div class="card stat"><span class="label"><i class="fa-solid fa-clock accent-text"></i>Estudo de hoje</span><span class="value">${min}<span class="muted">/${meta} min</span></span>
           <div class="bar"><span style="width:${Math.min(100, meta ? min * 100 / meta : 0)}%"></span></div>
-          <button class="btn ${t ? 'btn-ghost' : 'btn-accent'} btn-sm mt-2" id="b-timer"><i class="fa-solid ${t ? 'fa-stop' : 'fa-play'}"></i> ${t ? 'Parar e contar' : 'Começar a estudar'}</button></div>
+          <button class="btn ${t ? 'btn-ghost' : 'btn-accent'} btn-sm mt-2" id="b-timer"><i class="fa-solid ${t ? 'fa-stop' : 'fa-play'}"></i> ${t ? 'Parar e contar' : 'Começar a estudar'}</button>
+          <button class="btn btn-ghost btn-sm" id="b-lancar"><i class="fa-solid fa-plus"></i> Lançar tempo</button></div>
         <a class="card card-link stat ${dv ? 'card-accent' : ''}" href="#/revisar"><span class="label"><i class="fa-solid fa-rotate accent-text"></i>Revisar hoje</span><span class="value">${dv}</span><span class="hint">${dv ? 'Responda de cabeça antes de abrir a anotação' : 'Nada na fila de hoje'}</span></a>
         ${ultima ? `<a class="card card-link stat" href="#/n/${esc(ultima.id)}"><span class="label"><i class="fa-solid fa-pen accent-text"></i>Continuar de onde parou</span><span class="value est-continuar">${esc(tituloNota(ultima))}</span><span class="hint truncate">${esc((item(ultima.itemId) || {}).titulo || 'Anotação solta')}</span></a>`
           : `<div class="card stat"><span class="label"><i class="fa-solid fa-lightbulb accent-text"></i>Como funciona</span><span class="hint">Adicione um curso ou artigo, anote, escreva uma pergunta no fim e o sistema te cobra a resposta em 1, 7 e 30 dias.</span></div>`}
@@ -317,6 +397,7 @@
       <div class="seg" id="b-temas"></div>
       <div id="b-lista"></div>`;
     $('b-timer').onclick = () => lerTimer() ? parar() : comecar();
+    $('b-lancar').onclick = () => lancarTempo();
     $('b-busca').oninput = e => { busca = e.target.value; listaBiblioteca(); };
     listaBiblioteca();
   }
@@ -354,13 +435,14 @@
     if (!it) return ir('/');
     const T = TIPOS[it.tipo];
     if (!T.partes) return location.replace('#/n/' + notaUnica(it).id);
-    const ns = notasDe(it.id), p = progresso(it);
+    const ns = notasDe(it.id), p = progresso(it), fim = concluido(it);
+    pintar(it);
     const modulos = uniq(ns.map(n => n.modulo || ''));
     if (ns.some(n => !n.modulo) && !modulos.includes('')) modulos.unshift('');
     const cartao = n => {
       const abertas = (n.acoes || []).filter(a => !a.feito).length + Ed.caixas(n.conteudo).filter(c => !c.feito && c.texto).length;
       return `<a class="card card-link est-aula" href="#/n/${esc(n.id)}">
-        <div class="row-between"><span class="num muted">${ns.indexOf(n) + 1}</span>${pill(n.status, it.tipo)}</div>
+        <div class="row-between"><span class="num muted">${ns.indexOf(n) + 1}</span>${fim && (n.status === 'fila' || n.status === 'andamento') ? '<span class="pill est-st est-st-concluido">Concluída</span>' : pill(n.status, it.tipo)}</div>
         <div class="titulo">${esc(tituloNota(n))}</div>
         <div class="trecho">${esc((n.texto || '').replace(/\s+/g, ' ').slice(0, 130))}</div>
         <div class="pe small muted">${n.revisao ? `<span><i class="fa-solid fa-rotate"></i> ${n.revisao.proxima <= hoje() ? 'hoje' : UI.diaMes(n.revisao.proxima)}</span>` : ''}${abertas ? `<span><i class="fa-solid fa-list-check"></i> ${abertas}</span>` : ''}</div>
@@ -368,11 +450,12 @@
     };
     $('est-tela').innerHTML = `
       <a class="est-voltar" href="#/"><i class="fa-solid fa-arrow-left"></i> Biblioteca</a>
-      <div class="est-topo-item card card-lg">${capaHTML(it, 'grande')}
+      <div class="est-topo-item card card-lg ${fim ? 'card-accent' : ''}">${capaHTML(it, 'grande')}
         <div class="info"><div class="eyebrow">${T.nome}</div><h1 class="h1">${esc(it.titulo)}</h1>
           <div class="wrap-row mt-2">${(it.temas || []).map(t => `<span class="pill pill-accent">${esc(t)}</span>`).join('')}</div>
-          <div class="small muted mt-3">${p.feitas} de ${p.total} ${p.total === 1 ? T.parte : T.plural}</div><div class="bar mt-2"><span style="width:${p.pct}%"></span></div>
-          <div class="wrap-row mt-4">${linkSeguro(it.link) ? `<a class="btn btn-white btn-sm" href="${esc(it.link)}" target="_blank" rel="noopener">${T.abrir} <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}<button class="btn btn-ghost btn-sm" id="i-editar"><i class="fa-solid fa-pen"></i> Editar</button></div>
+          ${fim ? `<div class="est-feito-linha mt-3"><i class="fa-solid fa-circle-check"></i> ${feitoTxt(it)} em ${UI.dataBR(it.concluidoEm)}. Volte quando quiser revisar.</div>` : `<div class="small muted mt-3">${p.feitas} de ${p.total} ${p.total === 1 ? T.parte : T.plural}</div>`}<div class="bar mt-2"><span style="width:${fim ? 100 : p.pct}%"></span></div>
+          <div class="wrap-row mt-4">${linkSeguro(it.link) ? `<a class="btn btn-white btn-sm" href="${esc(it.link)}" target="_blank" rel="noopener">${T.abrir} <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}<button class="btn btn-sm ${fim ? 'btn-ghost' : 'btn-verde'}" id="i-concluir">${fim ? '<i class="fa-solid fa-rotate-left"></i> Reabrir' : '<i class="fa-solid fa-check"></i> Concluir ' + T.nome.toLowerCase()}</button><button class="btn btn-ghost btn-sm" id="i-tempo"><i class="fa-solid fa-clock"></i> Lançar tempo</button><button class="btn btn-ghost btn-sm" id="i-editar"><i class="fa-solid fa-pen"></i> Editar</button></div>
+          ${tempoDe(it.id) ? `<div class="small muted mt-3"><i class="fa-solid fa-clock"></i> ${fmtMin(tempoDe(it.id))} de estudo neste ${T.nome.toLowerCase()}</div>` : ''}
         </div>
       </div>
       <form class="est-nova-aula" id="i-form">
@@ -386,6 +469,8 @@
         return grupo.length ? `${m ? `<div class="section-title"><h2 class="h3">${esc(m)}</h2></div>` : '<div class="mt-4"></div>'}<div class="est-aulas">${grupo.map(cartao).join('')}</div>` : '';
       }).join('') : vazio(T.icone, `Escreva o nome d${T.parte === 'aula' ? 'a primeira aula' : 'o primeiro capítulo'} acima.`)}`;
     $('i-editar').onclick = () => formItem(it.tipo, it);
+    $('i-concluir').onclick = () => concluir(it, !fim);
+    $('i-tempo').onclick = () => lancarTempo({ itemId: it.id });
     $('i-form').onsubmit = e => {
       e.preventDefault();
       const f = e.target, titulo = f.titulo.value.trim();
@@ -422,7 +507,12 @@
     const irmas = it && T.partes ? notasDe(it.id) : [];
     const pos = irmas.findIndex(x => x.id === n.id);
     const link = linkSeguro(n.link || (it && !T.partes ? it.link : ''));
-    const t = lerTimer();
+    const t = lerTimer(), fim = concluido(it);
+    const gasto = it && !T.partes ? tempoDe(it.id) : tempoDaNota(n.id);
+    pintar(it);
+    // no que já foi concluído, "para assistir" e "assistindo" viram "Concluída"
+    const situacoes = !fim ? STATUS.map(s => [s, nomeStatus(s, it && it.tipo)])
+      : [[n.status === 'fila' ? 'fila' : 'andamento', 'Concluída'], ['anotada', 'Anotada'], ['revisada', 'Revisada']];
     $('est-tela').innerHTML = `
       <article class="est-nota">
         <div class="row-between">
@@ -435,9 +525,10 @@
         ${it && !T.partes ? `<div class="est-faixa">${capaHTML(it, 'faixa')}</div>` : ''}
         <textarea class="est-titulo" id="n-titulo" rows="1" placeholder="Título" aria-label="Título">${esc(n.titulo)}</textarea>
         <div class="est-props">
-          <span>Status</span><div><select class="select est-select" id="n-status" aria-label="Status">${STATUS.map(s => `<option value="${s}" ${n.status === s ? 'selected' : ''}>${nomeStatus(s, it && it.tipo)}</option>`).join('')}</select></div>
+          <span>Status</span><div class="wrap-row"><select class="select est-select" id="n-status" aria-label="Status">${situacoes.map(([s, nome]) => `<option value="${s}" ${n.status === s ? 'selected' : ''}>${nome}</option>`).join('')}</select>${it && !T.partes ? `<button class="btn btn-sm ${fim ? 'btn-ghost' : 'btn-verde'}" id="n-concluir">${fim ? '<i class="fa-solid fa-rotate-left"></i> Reabrir' : '<i class="fa-solid fa-check"></i> Concluir ' + T.nome.toLowerCase()}</button>` : ''}</div>
           ${it && T.partes ? `<span>Módulo</span><div><input class="est-linha" id="n-modulo" value="${esc(n.modulo || '')}" placeholder="Vazio" aria-label="Módulo"></div>` : ''}
           <span>Link</span><div class="row"><input class="est-linha grow" id="n-link" value="${esc(n.link || '')}" placeholder="${it && !T.partes && it.link ? esc(it.link) : 'Vazio'}" aria-label="Link">${link ? `<a class="btn btn-white btn-sm" href="${esc(link)}" target="_blank" rel="noopener" id="n-abrir">Abrir <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}</div>
+          <span>Tempo</span><div class="wrap-row"><button class="btn btn-ghost btn-sm" id="n-tempo"><i class="fa-solid fa-clock"></i> Lançar tempo</button>${gasto ? `<span class="small muted">${fmtMin(gasto)} de estudo</span>` : ''}</div>
           <span>Temas</span><div id="n-temas"></div>
           ${it && !T.partes ? `<span>${T.nome}</span><div><button class="btn btn-ghost btn-sm" id="n-item"><i class="fa-solid fa-pen"></i> Editar capa e título</button></div>` : ''}
         </div>
@@ -471,6 +562,8 @@
     $('n-link').onchange = e => { let v = e.target.value.trim(); if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v; n.link = v; salvarNota(n); telaNota(id); };
     campoTemas($('n-temas'), n.temas || [], v => { n.temas = v; salvarNota(n); conexoes(); });
     if ($('n-item')) $('n-item').onclick = () => formItem(it.tipo, it);
+    if ($('n-concluir')) $('n-concluir').onclick = () => concluir(it, !fim);
+    $('n-tempo').onclick = () => lancarTempo({ itemId: n.itemId || null, notaId: n.id });
     if ($('n-estudar')) $('n-estudar').onclick = () => { gravarJa(); comecar(n.id); };
     $('n-apagar').onclick = async () => {
       const inteiro = it && !T.partes;
@@ -487,7 +580,7 @@
     });
 
     // ----- fechar a aula: resumo de memória + perguntas -----
-    const oQue = T && T.parte ? (T.parte === 'aula' ? 'a aula' : 'o capítulo') : it ? (it.tipo === 'video' ? 'o vídeo' : 'o artigo') : 'a anotação';
+    const oQue = !T ? 'a anotação' : T.parte ? (T.parte === 'aula' ? 'a aula' : 'o capítulo') : T.oque;
     function fechamento() {
       const rv = n.revisao;
       $('n-fechar').innerHTML = `
@@ -662,6 +755,7 @@
     gravarJa();
     const [, tela = '', arg] = (location.hash.slice(1) || '/').split('/');
     document.body.classList.toggle('est-na-nota', tela === 'n');
+    $('est-tela').classList.remove('est-verde');
     abas(tela);
     if (tela === 'i') telaItem(arg);
     else if (tela === 'n') telaNota(arg);
